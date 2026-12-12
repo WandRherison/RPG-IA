@@ -10,6 +10,7 @@ import json
 import os
 import random
 import re
+import sys
 import threading
 import time
 import unicodedata
@@ -19,8 +20,13 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-SAVES = os.path.join(BASE, "saves")
+# BASE: onde estão os arquivos do programa (index.html). DATA: onde ficam saves e config.json.
+# Rodando pelo .exe instalado, o programa fica em Arquivos de Programas e os dados em Documentos\RPG-IA.
+BASE = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get("RPG_DATA") or (os.path.join(os.path.expanduser("~"), "Documents", "RPG-IA")
+                                      if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__)))
+os.makedirs(DATA, exist_ok=True)
+SAVES = os.path.join(DATA, "saves")
 os.makedirs(SAVES, exist_ok=True)
 
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -1621,7 +1627,7 @@ def stt_hint(cid):
 # A chave fica só no config.json desta pasta; o navegador nunca a vê.
 # Cada personagem com nome ganha uma voz do seu gênero na primeira fala, e ela fica salva
 # em saves/vozes/<campanha>.json (fora do save, para sobreviver ao Desfazer).
-CONFIG = os.path.join(BASE, "config.json")
+CONFIG = os.path.join(DATA, "config.json")
 FISH = os.environ.get("FISH_URL", "https://api.fish.audio")
 FISH_MODELS = ["s3-pro-free", "s2.1-pro-free"]  # gratuitos; o primeiro que funcionar fica salvo
 CFG_LOCK = threading.Lock()
@@ -2400,10 +2406,17 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
 
-if __name__ == "__main__":
+VERSION_NOTE = "versão com ficha, diário, combate por turnos, música e galeria"
+
+
+def make_server():
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"  # no Windows, impede dois servidores na mesma porta
+    return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+
+
+if __name__ == "__main__":
     try:
-        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        srv = make_server()
     except OSError:
         print(f"ERRO: a porta {PORT} já está em uso. Provavelmente outro servidor do RPG (talvez uma versão antiga) "
               "ainda está aberto. Feche aquela janela (ou finalize o python.exe no Gerenciador de Tarefas) e rode de novo.")
