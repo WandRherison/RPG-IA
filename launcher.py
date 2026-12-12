@@ -64,6 +64,54 @@ def ensure_ollama(status):
     return True
 
 
+DATA = os.environ.get("RPG_DATA") or os.path.join(os.path.expanduser("~"), "Documents", "RPG-IA")
+LOG = os.path.join(DATA, "servidor.log")
+
+
+def find_python():
+    """Python do PC (o mesmo do iniciar.bat). Com ele o jogo roda igual ao modo .bat, com voz offline (Whisper)."""
+    cands = []
+    for n in ("pythonw", "python", "py"):
+        w = shutil.which(n)
+        if w and "WindowsApps" not in w:  # ignora o atalho da Microsoft Store, que não é um Python de verdade
+            cands.append(w)
+    for c in cands:
+        try:
+            r = subprocess.run([c, "-c", "import sys, ssl; print(sys.version_info[0])"], capture_output=True,
+                               text=True, timeout=15, creationflags=NO_WINDOW)
+            if r.returncode == 0 and r.stdout.strip() == "3":
+                return c
+        except Exception:
+            pass
+    return None
+
+
+def has_whisper(py):
+    try:
+        return subprocess.run([py, "-c", "import faster_whisper"], capture_output=True, timeout=60,
+                              creationflags=NO_WINDOW).returncode == 0
+    except Exception:
+        return False
+
+
+def start_external(py):
+    """Sobe o server.py (que vem dentro do .exe) com o Python do PC. Devolve o processo, ou None se não subiu."""
+    here = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, RPG_DATA=DATA, RPG_NO_BROWSER="1", PYTHONIOENCODING="utf-8")
+    os.makedirs(DATA, exist_ok=True)
+    log = open(LOG, "a", encoding="utf-8")
+    p = subprocess.Popen([py, os.path.join(here, "server.py")], cwd=here, env=env, creationflags=NO_WINDOW,
+                         stdout=log, stderr=log, stdin=subprocess.DEVNULL)
+    for _ in range(60):
+        if up(GAME_URL + "/api/models"):
+            return p
+        if p.poll() is not None:
+            return None
+        time.sleep(0.5)
+    p.terminate()
+    return None
+
+
 def main():
     root = tk.Tk()
     root.title("RPG Local")
@@ -81,7 +129,7 @@ def main():
     bar.pack(pady=10)
     tk.Button(bar, text="Abrir o jogo", command=lambda: open_game()).pack(side="left", padx=6)
     tk.Button(bar, text="Sair", command=root.destroy).pack(side="left", padx=6)
-    state = {"srv": None}
+    state = {"srv": None, "proc": None}
 
     def status(t):
         root.after(0, msg.set, t)
@@ -93,6 +141,21 @@ def main():
             open_game()
             return
         status("Iniciando o servidor do jogo…")
+        py = find_python()
+        if py:
+            proc = start_external(py)
+            if proc:
+                state["proc"] = proc
+                voz = "ativa" if has_whisper(py) else "não instalada (rode instalar-voz.bat)"
+                status(f"Jogo rodando em {GAME_URL}\nVoz offline (Whisper): {voz}\nFeche esta janela para encerrar.")
+                open_game()
+                return
+        # sem Python no PC: roda o servidor embutido (tudo funciona, menos a voz offline/Whisper)
+        try:
+            os.makedirs(DATA, exist_ok=True)
+            sys.stdout = sys.stderr = open(LOG, "a", encoding="utf-8", buffering=1)
+        except Exception:
+            pass
         import server  # noqa: E402  (importado aqui para a janela aparecer antes)
         try:
             srv = server.make_server()
@@ -101,13 +164,15 @@ def main():
             return
         state["srv"] = srv
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        status(f"Jogo rodando em {GAME_URL}\nSaves em {server.DATA}\nFeche esta janela para encerrar.")
+        status(f"Jogo rodando em {GAME_URL}\nSaves em {server.DATA}\nVoz offline (Whisper) precisa do Python no PC.\nFeche esta janela para encerrar.")
         open_game()
 
     threading.Thread(target=boot, daemon=True).start()
     root.mainloop()
     if state["srv"]:
         state["srv"].shutdown()
+    if state["proc"] and state["proc"].poll() is None:
+        state["proc"].terminate()
 
 
 if __name__ == "__main__":
