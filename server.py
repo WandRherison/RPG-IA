@@ -173,6 +173,8 @@ def upgrade(st):
         q["done"] = q["status"] != "ativa"
     st.setdefault("faccoes", {})
     st.setdefault("inimigos", {})
+    if not isinstance(st.get("combate"), dict):
+        st["combate"] = {"ativo": False}
     if not isinstance(st.get("journal"), dict):
         caps = [{"n": 1, "titulo": "Até aqui", "texto": st["summary"], "de": 0, "ate": st.get("summarized", 0),
                  "local": ""}] if st.get("summary") else []
@@ -328,7 +330,7 @@ def brief(st):
         + (f"Equipado: {gear}\n" if gear else "")
         + f"Local atual: {st['location']['name']} — {st['location']['desc']}\n"
         "Missões ativas: " + ("; ".join(quests) or "nenhuma")
-        + "".join(f"\nEm combate: {n} (vida {f['hp']}/{f['hp_max']})"
+        + "".join(f"\nEm combate: {n} (vida {f['hp']}/{f['hp_max']}, ameaça {f.get('ameaca', 'medio')})"
                   for n, f in (st.get("inimigos") or {}).items() if not f.get("derrotado"))
     )
 
@@ -555,21 +557,268 @@ def roll(st, chk):
     if chk.get("alvo") and out != "falha" and out != "falha crítica":
         # dado de dano: 1d6 (2d6 no crítico; metade no parcial) contra a vida do alvo, guardada no estado
         dd = [random.randint(1, 6)] + ([random.randint(1, 6)] if out == "sucesso crítico" else [])
-        wb = (eq.get("arma") or {}).get("bonus", 0)
+        wb = ((eq.get("arma") or {}).get("bonus", 0) if chk.get("arma", True) else 0) + chk.get("extra", 0)
         amount = (sum(dd) + wb) if out != "parcial" else max(1, (sum(dd) + wb) // 2)
-        foes = st.setdefault("inimigos", {})
-        key = next((k for k in foes if norm(k) == norm(chk["alvo"]) or words(k, 3) & words(chk["alvo"], 3)), None)
-        if not key:
-            key = next((n for n in st.get("npcs", {}) if words(n, 3) & words(chk["alvo"], 3)), chk["alvo"])
-            hp = THREAT_HP[chk.get("ameaca", "medio")]
-            foes[key] = {"hp": hp, "hp_max": hp, "ameaca": chk.get("ameaca", "medio")}
-        f = foes[key]
+        key = ensure_foe(st, chk["alvo"], chk.get("ameaca", "medio"))
+        f = st["inimigos"][key]
         f["hp"] = max(0, f["hp"] - amount)
         res["hit"] = {"alvo": key, "d": dd, "dano": amount, "hp": f["hp"], "hp_max": f["hp_max"], "arma": wb,
                       "ameaca": f.get("ameaca", "medio")}
         if f["hp"] == 0:
             f["derrotado"] = True
     return res
+
+
+# ----------------------------------------------------------------- combate por turnos
+# O código decide tudo (iniciativa, acertos, dano, ordem); a IA só narra a rodada a partir dos resultados.
+FOE_STATS = {"fraco": {"defesa": 7, "ataque": 0, "dados": 1, "bonus": -1},
+             "medio": {"defesa": 8, "ataque": 1, "dados": 1, "bonus": 0},
+             "forte": {"defesa": 9, "ataque": 2, "dados": 1, "bonus": 2},
+             "chefe": {"defesa": 10, "ataque": 3, "dados": 2, "bonus": 1}}
+RANGED = ("arco", "besta", "pistola", "rifle", "fuzil", "funda", "arremess", "dardo", "adaga de arremesso")
+HEALS = ("pocao", "cura", "elixir", "bandagem", "erva", "curativo", "tonico", "remedio", "kit medico", "antidoto")
+
+
+def d6():
+    return random.randint(1, 6)
+
+
+def ensure_foe(st, name, threat="medio"):
+    foes = st.setdefault("inimigos", {})
+    threat = threat if threat in THREAT_HP else "medio"
+    key = next((k for k in foes if norm(k) == norm(name) or words(k, 3) & words(name, 3)), None)
+    if not key:
+        key = next((n for n in st.get("npcs", {}) if words(n, 3) & words(name, 3)), str(name).strip()[:40])
+        hp = THREAT_HP[threat]
+        foes[key] = {"hp": hp, "hp_max": hp, "ameaca": threat}
+    f = foes[key]
+    for k, v in FOE_STATS.get(f.get("ameaca", "medio"), FOE_STATS["medio"]).items():
+        f.setdefault(k, v)
+    return key
+
+
+def alive(st):
+    return [k for k, f in (st.get("inimigos") or {}).items() if not f.get("derrotado") and f.get("hp", 0) > 0]
+
+
+def player_def(st):
+    c = st["character"]
+    return 7 + c["attrs"].get("agilidade", 0) + (3 if (st.get("combate") or {}).get("defendendo") else 0)
+
+
+def start_combat(st):
+    """Iniciativa: 2d6 + Agilidade contra 2d6 + ataque do inimigo mais rápido."""
+    c = st["character"]
+    foes = alive(st)
+    for k in foes:
+        ensure_foe(st, k, st["inimigos"][k].get("ameaca", "medio"))
+    d = [d6(), d6()]
+    mine = sum(d) + c["attrs"].get("agilidade", 0)
+    theirs = {k: d6() + d6() + st["inimigos"][k].get("ataque", 0) for k in foes}
+    best = max(theirs.values()) if theirs else 0
+    first = mine >= best
+    st["combate"] = {"ativo": True, "rodada": 1, "jogador_primeiro": first, "defendendo": False,
+                     "iniciativa": dict(sorted({"Você": mine, **theirs}.items(), key=lambda kv: -kv[1]))}
+    return {"kind": "iniciativa", "attr": "Iniciativa", "d": d, "mod": c["attrs"].get("agilidade", 0), "total": mine,
+            "dc": best, "outcome": "você age primeiro" if first else "os inimigos agem primeiro", "good": first,
+            "damage": 0, "why": "iniciativa (2d6 + Agilidade)"}
+
+
+def enemy_attacks(st):
+    c = st["character"]
+    pdef = player_def(st)
+    arm = ((c.get("equip") or {}).get("armadura") or {}).get("bonus", 0)
+    out = []
+    for k in alive(st):
+        f = st["inimigos"][k]
+        d = [d6(), d6()]
+        tot = sum(d) + f.get("ataque", 0)
+        crit, miss = d[0] == d[1] == 6, d[0] == d[1] == 1
+        hit = crit or (not miss and tot >= pdef)
+        r = {"kind": "inimigo", "attr": k, "d": d, "mod": f.get("ataque", 0), "total": tot, "dc": pdef,
+             "good": not hit, "damage": 0, "why": f"ataque de {k}",
+             "outcome": "crítico do inimigo" if crit else "você é atingido" if hit else "você se defende"}
+        if hit:
+            dd = [d6() for _ in range(f.get("dados", 1) * (2 if crit else 1))]
+            dmg = max(1, sum(dd) + f.get("bonus", 0))
+            red = max(0, min(dmg - 1, arm))
+            r.update(dd=dd, damage=dmg - red, armor=red)
+            c["hp"] = max(0, c["hp"] - r["damage"])
+        out.append(r)
+        if c["hp"] == 0:
+            st["over"] = True
+            break
+    return out
+
+
+def enemy_mech(r):
+    if r["damage"]:
+        return (f"[{r['attr']} ataca ({r['total']} contra a defesa {r['dc']} do jogador) e ACERTA: o jogador sofre "
+                f"{r['damage']} de dano" + (" (golpe crítico)" if r["outcome"].startswith("crítico") else "") + ".]")
+    return f"[{r['attr']} ataca ({r['total']} contra a defesa {r['dc']} do jogador) e ERRA: o jogador evita o golpe.]"
+
+
+def combat_turn(cid, act, model, imgs=False):
+    """Uma rodada de combate: ação do jogador (menu), ataques dos inimigos, depois a IA narra a rodada."""
+    try:
+        st = load(cid)
+        before = plain(st)
+        work = copy.deepcopy(st)
+        work.setdefault("_undo", [])
+        cb = work.get("combate") or {}
+        if not cb.get("ativo"):
+            raise ValueError("não há combate em andamento")
+        c = work["character"]
+        kind = act.get("acao")
+        foes = alive(work)
+        alvo = act.get("alvo") if act.get("alvo") in foes else (foes[0] if foes else None)
+        texto = str(act.get("texto") or "").strip()[:300]
+        item = str(act.get("item") or "").strip()
+        rolls, mech, changes = [], [], []
+        fled = False
+        cb["defendendo"] = kind == "defender"
+        hp0 = c["hp"]
+
+        def enemies_turn():
+            if alive(work) and not work.get("over") and not fled:
+                rs = enemy_attacks(work)
+                rolls.extend(rs)
+                mech.extend(enemy_mech(x) for x in rs)
+
+        def kill_xp(r):
+            if r.get("hit") and r["hit"]["hp"] == 0:
+                changes.extend(gain_xp(work, XP_THREAT.get(r["hit"].get("ameaca"), 4), r["hit"]["alvo"] + " derrotado"))
+
+        yield {"type": "status", "t": "Avaliando a ação…"}
+        if not cb.get("jogador_primeiro"):
+            enemies_turn()
+        label = ""
+        if not work.get("over"):
+            weapon = ((c.get("equip") or {}).get("arma") or {}).get("nome", "")
+            if kind == "atacar" and alvo:
+                f = work["inimigos"][alvo]
+                attr = "agilidade" if any(w in norm(weapon) for w in RANGED) else "forca"
+                r = roll(work, {"attr": attr, "dc": f["defesa"], "harm": False, "why": f"ataque contra {alvo}",
+                                "alvo": alvo, "ameaca": f.get("ameaca", "medio")})
+                r["kind"] = "ataque"
+                rolls.append(r)
+                mech.append(mech_text(r))
+                kill_xp(r)
+                label = f"⚔ Ataco {alvo}" + (f" com {weapon}" if weapon else "")
+            elif kind == "poder" and alvo:
+                f = work["inimigos"][alvo]
+                r = roll(work, {"attr": "mente", "dc": f["defesa"] + 1, "harm": True, "why": f"poder contra {alvo}",
+                                "alvo": alvo, "ameaca": f.get("ameaca", "medio"), "arma": False, "extra": 1})
+                r["kind"] = "poder"
+                rolls.append(r)
+                mech.append(mech_text(r) + (f" [O poder usado: {c.get('power')}]" if c.get("power") else ""))
+                kill_xp(r)
+                if r["damage"]:
+                    c["hp"] = max(0, c["hp"] - r["damage"])
+                label = f"✨ Uso meu poder contra {alvo}"
+            elif kind == "item" and item in work["inventory"]:
+                if any(w in norm(item) for w in HEALS):
+                    d = [d6()]
+                    heal = min(c["hp_max"] - c["hp"], d[0] + 2)
+                    c["hp"] += heal
+                    work["inventory"].remove(item)
+                    changes.append("− " + item)
+                    r = {"kind": "cura", "attr": item, "d": d, "mod": 2, "total": d[0] + 2, "dc": 0, "good": True,
+                         "outcome": f"+{heal} de vida", "damage": 0, "why": "cura"}
+                    rolls.append(r)
+                    mech.append(f"[O jogador usa {item} e recupera {heal} de vida (agora {c['hp']}/{c['hp_max']}). "
+                                f"O item foi gasto.]")
+                    label = f"🧪 Uso {item}"
+                elif alvo:
+                    f = work["inimigos"][alvo]
+                    r = roll(work, {"attr": "agilidade", "dc": f["defesa"], "harm": False, "why": f"{item} contra {alvo}",
+                                    "alvo": alvo, "ameaca": f.get("ameaca", "medio"), "arma": False})
+                    r["kind"] = "ataque"
+                    rolls.append(r)
+                    mech.append(mech_text(r) + f" [O jogador usa {item} contra {alvo}.]")
+                    kill_xp(r)
+                    label = f"🎒 Uso {item} contra {alvo}"
+            elif kind == "defender":
+                mech.append(f"[O jogador se defende: +3 de defesa nesta rodada (defesa {player_def(work)}).]")
+                label = "🛡 Fico na defensiva"
+            elif kind == "fugir":
+                r = roll(work, {"attr": "agilidade", "dc": 7 + len(foes), "harm": False, "why": "fuga"})
+                r["kind"] = "fuga"
+                rolls.append(r)
+                ok = r["outcome"] in ("sucesso", "sucesso crítico", "parcial")
+                if r["outcome"] == "parcial":  # escapa, mas leva um golpe de quem está mais perto
+                    rs = enemy_attacks({**work, "inimigos": {foes[0]: work["inimigos"][foes[0]]}}) if foes else []
+                    if c["hp"] == 0:
+                        work["over"] = True
+                    rolls.extend(rs)
+                    mech.extend(enemy_mech(x) for x in rs)
+                fled = ok and not work.get("over")
+                mech.append(mech_text(r) + (" [O jogador ESCAPA do combate.]" if fled else " [O jogador NÃO consegue fugir.]"))
+                label = "🏃 Tento fugir"
+            else:
+                raise ValueError("ação de combate inválida")
+        if cb.get("jogador_primeiro"):
+            enemies_turn()
+        for r in rolls:
+            yield {"type": "roll", "roll": r}
+        ended = ""
+        if work.get("over"):
+            ended = "derrota"
+            mech.append("[O jogador chegou a 0 de vida: narre a queda; o destino fica em aberto.]")
+        elif fled:
+            ended = "fuga"
+        elif not alive(work):
+            ended = "vitoria"
+            mech.append("[Todos os inimigos foram derrotados: o combate termina. Narre o fim da luta.]")
+        if ended:
+            work["combate"] = {"ativo": False, "fim": ended}
+            work["inimigos"] = {k: v for k, v in work["inimigos"].items() if not v.get("derrotado")} if ended == "fuga" else {}
+            changes.append({"vitoria": "🏆 Vitória! O combate terminou", "fuga": "🏃 Você fugiu do combate",
+                            "derrota": "💀 Você caiu em combate"}[ended])
+        else:
+            cb["rodada"] = cb.get("rodada", 1) + 1
+        if c["hp"] < hp0:
+            changes.insert(0, f"💔 −{hp0 - c['hp']} vida")
+        elif c["hp"] > hp0:
+            changes.insert(0, f"💚 +{c['hp'] - hp0} vida")
+        action = label + (f": {texto}" if texto else "")
+        yield {"type": "status", "t": "O Mestre está narrando…"}
+        rule = ("[COMBATE POR TURNOS: narre SÓ esta rodada, em 1 ou 2 parágrafos curtos, seguindo EXATAMENTE os "
+                "resultados acima, na ordem em que aconteceram. Não invente golpes extras nem decida a próxima ação do jogador.]")
+        gm = ""
+        for tok in llm_stream(model, narrator_messages(work, action, "\n".join(mech) + "\n" + rule, False), num_predict=380):
+            gm += tok
+            yield {"type": "token", "t": tok}
+        gm = gm.strip()
+        ex = None
+        if ended and ended != "derrota":
+            yield {"type": "status", "t": "Atualizando o mundo…"}
+            try:
+                ex = extract_changes(work, action, gm, model)
+                ex = {k: v for k, v in (ex or {}).items() if k not in ("combate", "inimigos", "novo_local")}
+                changes += apply_changes(work, ex, gm)
+            except Exception:
+                pass
+        work["log"].append({"action": action, "mech": "\n".join(mech), "roll": rolls[0] if rolls else None,
+                            "rolls": rolls, "gm": gm, "changes": changes, "combate": True})
+        work["turn"] += 1
+        if changes:
+            yield {"type": "changes", "changes": changes}
+        yield {"type": "status", "t": "Guardando memória…"}
+        try:
+            compact(work, model)
+        except Exception:
+            pass
+        work["_undo"] = (work["_undo"] + [{"state": before, "action": action}])[-10:]
+        save(work)
+        if imgs and ex:
+            try:
+                queue_images(work, before, ex, False, model)
+            except Exception:
+                pass
+        yield {"type": "state", "state": public(work)}
+    except Exception as e:
+        yield {"type": "error", "t": f"{type(e).__name__}: {e}"}
 
 
 def mech_text(r):
@@ -603,7 +852,9 @@ Não invente. Se nada mudou, deixe listas vazias e valores nulos. Responda só J
  "missao_concluida": null ou "texto da missão", "missao_falhou": null ou "texto da missão",
  "etapa_concluida": null ou "texto da etapa cumprida",
  "faccoes": [{"nome": "", "descricao": "uma frase", "efeito": "ajudou|prejudicou|nenhum", "intensidade": "pequena|grande"}],
+ "combate": true|false, "inimigos": [{"nome": "", "ameaca": "fraco|medio|forte|chefe"}],
  "momento_epico": null ou "descrição visual curta da cena"}
+"combate" é true SÓ quando alguém ATACA o jogador ou uma luta começa de fato nesta cena; então "inimigos" lista quem luta contra o jogador (um bandido comum=fraco, guerreiro treinado=medio, fera grande=forte, vilão ou monstro lendário=chefe).
 "faccoes" lista grupos e organizações (reino, guilda, ordem, culto, bando, tribo, cidade) que aparecem na cena; "efeito" diz se a ação do JOGADOR nesta cena ajudou ou prejudicou esse grupo ("nenhum" se não afetou).
 "missao_nova" só quando alguém pede algo ao jogador ou ele assume claramente um objetivo.
 "npcs" lista apenas personagens (não o jogador) que apareceram ou mudaram de atitude nesta cena. "momento_epico" é RARO: preencha só quando a cena mostra algo grandioso, como a chegada de um chefe ou inimigo poderoso, uma criatura colossal, uma revelação dramática ou o clímax de uma batalha; em cenas comuns (conversas, viagens, compras, exploração) deixe null. "itens_*" refere-se ao inventário do JOGADOR: só liste um item em itens_ganhos se a narração disser que o jogador PEGOU, RECEBEU, COMPROU ou ENCONTROU E GUARDOU um objeto físico concreto (nunca elementos como fogo, magia, luz ou coisas abstratas); só liste em itens_perdidos se o objeto foi perdido, gasto, entregue ou destruído."""
@@ -1811,6 +2062,20 @@ def play_turn(cid, action, model, opening=False, st=None, imgs=False):
                     work["inimigos"] = {k: v for k, v in (work.get("inimigos") or {}).items() if k == keep}
             except Exception as e:  # extração é opcional: não derruba o turno
                 changes = [f"(falha ao atualizar estado: {e})"]
+            try:  # combate por turnos: começa quando o jogador ataca alguém que segue de pé, ou quando o atacam
+                if isinstance(ex, dict) and ex.get("combate") in (True, "true", "sim"):
+                    for e in (ex.get("inimigos") if isinstance(ex.get("inimigos"), list) else [])[:4]:
+                        if isinstance(e, dict) and str(e.get("nome", "")).strip() \
+                                and norm(e["nome"]) != norm(work["character"]["name"]):
+                            ensure_foe(work, str(e["nome"]).strip(), norm(e.get("ameaca", "medio")))
+                if alive(work) and not work.get("over") and not work["combate"].get("ativo"):
+                    ir = start_combat(work)
+                    yield {"type": "roll", "roll": ir}
+                    changes.append("⚔ Combate! " + ("Você age primeiro." if ir["good"] else "Os inimigos agem primeiro.")
+                                   + " Escolha sua ação no menu.")
+                    entry["rolls"] = ([r] if r else []) + [ir]
+            except Exception:
+                pass
         if r and r["damage"]:
             changes.insert(0, f"💔 −{r['damage']} vida" + (f" (armadura absorveu {r['armor']})" if r.get("armor") else ""))
         if r:
@@ -2035,6 +2300,9 @@ class Handler(BaseHTTPRequestHandler):
             elif p == "/api/turn":
                 with LOCK:
                     self._stream(play_turn(b["id"], b["action"].strip(), b["model"], imgs=bool(b.get("imgs"))))
+            elif p == "/api/combat":
+                with LOCK:
+                    self._stream(combat_turn(b["id"], b, b["model"], imgs=bool(b.get("imgs"))))
             elif p == "/api/undo":
                 with LOCK:
                     st = load(b["id"])
@@ -2092,7 +2360,7 @@ class Handler(BaseHTTPRequestHandler):
                     st = load(b["id"])
                     for k in ("character", "inventory", "gold", "location", "quests", "npcs",
                               "facts", "summary", "places", "bible", "over", "secret", "inimigos",
-                              "faccoes", "journal"):
+                              "faccoes", "journal", "combate"):
                         if k in b["state"]:
                             st[k] = b["state"][k]
                     upgrade(st)
@@ -2116,7 +2384,7 @@ if __name__ == "__main__":
               "ainda está aberto. Feche aquela janela (ou finalize o python.exe no Gerenciador de Tarefas) e rode de novo.")
         raise SystemExit(1)
     url = f"http://127.0.0.1:{PORT}"
-    print(f"RPG local rodando em {url}  (Ctrl+C para sair)  [versão com ficha, diário, missões e facções]")
+    print(f"RPG local rodando em {url}  (Ctrl+C para sair)  [versão com ficha, diário, missões, facções e combate por turnos]")
     if not os.environ.get("RPG_NO_BROWSER"):
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

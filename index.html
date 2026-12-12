@@ -222,6 +222,14 @@ details div{white-space:pre-wrap;font-size:13px;margin-top:8px;color:var(--txt)}
 .lvchoice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .lvchoice button{padding:14px;text-align:left;flex-direction:column;align-items:flex-start}
 .lvchoice button b{font:700 18px var(--serif);color:var(--acc)}
+/* combate por turnos */
+#combatBar{display:none;margin-bottom:8px;padding:8px 10px;border:1px solid #6e2a1c;background:linear-gradient(180deg,#2a1510,#1d120e);border-radius:12px;font-size:13px;color:#f1c9b8}
+body.combat #combatBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#combatBar b{color:#ffb39b}
+body.combat .chip.cact{background:#3a1d15;border-color:#7a3322;font-weight:600;font-size:14px;padding:6px 14px}
+body.combat .chip.cact:hover{border-color:#ff9a7a}
+.init{display:flex;gap:6px;flex-wrap:wrap}.init span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px}
+.init span.me{border-color:var(--acc);color:var(--acc)}
 /* modais e avisos */
 .modal{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:30;padding:20px}
 .modal.on{display:flex}
@@ -360,6 +368,7 @@ header.top .btn{white-space:nowrap}
     <div id="over">💀 O personagem chegou a 0 de vida. Use “Desfazer” para voltar atrás ou continue por sua conta e risco.</div>
     <div id="log"></div>
     <div id="composer">
+      <div id="combatBar"></div>
       <div class="quick" id="quick"></div>
       <form id="form" class="inrow">
         <textarea id="input" rows="1" placeholder="O que você faz?"></textarea>
@@ -582,12 +591,17 @@ function makeDie(size){
 }
 const finalRot=(v,rz=0,kx=0,ky=0)=>`rotateZ(${rz}deg) rotateX(${FACE_ROT[v][0]+360*kx}deg) rotateY(${FACE_ROT[v][1]+360*ky}deg)`;
 const outcomeKey=o=>o.includes('sucesso')?'sucesso':o.includes('falha')?'falha':'parcial';
+const rKey=r=>r.good===undefined?outcomeKey(r.outcome):(r.good?'sucesso':'falha');
 function diceRow(r, animate){
   const box=el('div','dice'+(r.outcome==='sucesso crítico'?' crit':r.outcome==='falha crítica'?' fumble':''));
   const pair=el('div','pair'), size=animate?46:32, dice=[makeDie(size),makeDie(size)]; pair.append(...dice);
-  const vals=[...r.d]; if(r.hit){ r.hit.d.forEach(v=>{ const dd=makeDie(size); dd.classList.add('dmg'); dice.push(dd); vals.push(v); }); pair.append(el('span','dsep','⚔'),...dice.slice(2)); }
-  const res=el('div','res'), k=outcomeKey(r.outcome);
-  res.innerHTML=`<b>${r.d[0]} + ${r.d[1]}</b>${r.mod?` + ${r.mod}`:''} <span class="muted">(${esc(r.attr)})</span> = <b>${r.total}</b> <span class="muted">vs ${r.dc}</span>
+  const pair0=dice; if(r.d.length===1){ pair.innerHTML=''; dice.length=0; dice.push(makeDie(size)); pair.append(dice[0]); }
+  const vals=[...r.d]; const dmgD=r.hit?r.hit.d:(r.dd||null); if(dmgD){ dmgD.forEach(v=>{ const dd=makeDie(size); dd.classList.add('dmg'); dice.push(dd); vals.push(v); }); pair.append(el('span','dsep','⚔'),...dice.slice(2)); }
+  const res=el('div','res'), k=rKey(r);
+  if(r.kind==='inimigo') res.innerHTML=`⚔ <b>${esc(r.attr)}</b>: <b>${r.d[0]} + ${r.d[1]}</b>${r.mod?` + ${r.mod}`:''} = <b>${r.total}</b> <span class="muted">vs sua defesa ${r.dc}</span> → <b class="${k}">${esc(r.outcome.toUpperCase())}</b>${r.damage?` <span class="falha">−${r.damage} ❤</span>`:''}${r.armor?` <span class="muted">(🛡 −${r.armor})</span>`:''}`;
+  else if(r.kind==='iniciativa') res.innerHTML=`🎲 Iniciativa: <b>${r.d[0]} + ${r.d[1]}</b> + ${r.mod} <span class="muted">(Agilidade)</span> = <b>${r.total}</b> <span class="muted">vs inimigos ${r.dc}</span> → <b class="${k}">${esc(r.outcome.toUpperCase())}</b>`;
+  else if(r.kind==='cura') res.innerHTML=`🧪 <b>${esc(r.attr)}</b>: <b>${r.d[0]}</b> + ${r.mod} → <b class="sucesso">${esc(r.outcome)}</b>`;
+  else res.innerHTML=`<b>${r.d[0]} + ${r.d[1]}</b>${r.mod?` + ${r.mod}`:''} <span class="muted">(${esc(r.attr)})</span> = <b>${r.total}</b> <span class="muted">vs ${r.dc}</span>
     → <b class="${k}">${esc(r.outcome.toUpperCase())}</b>${r.damage?` <span class="falha">−${r.damage} ❤</span>`:''}`
     +(r.armor?` <span class="muted">(🛡 −${r.armor})</span>`:'')+(r.hit?`<div class="hitline">⚔ <b>${r.hit.dano}</b>${r.hit.arma?` <span class="muted">(arma +${r.hit.arma})</span>`:''} de dano em <b>${esc(r.hit.alvo)}</b> · ${r.hit.hp?`vida ${r.hit.hp}/${r.hit.hp_max}`:'<b class="sucesso">DERROTADO</b>'}</div>`:'')
     +(!r.hit&&r.alvo_tentado&&k==='falha'?'<div class="hitline muted">o ataque erra</div>':'');
@@ -632,8 +646,8 @@ const Sfx={ ctx:null,
     else { T(440,0,.25,'triangle',.15); T(494,.22,.45,'triangle',.15); } } };
 function rollPopup(r){
   if(reduceMotion||LS.get('anim','1')!=='1') return Promise.resolve();
-  const k=outcomeKey(r.outcome), pop=el('div',''), card=el('div','card'); pop.id='rollPop';
-  card.append(el('div','ttl','🎲 Teste de '+(r.attr||'')));
+  const k=rKey(r), pop=el('div',''), card=el('div','card'); pop.id='rollPop';
+  card.append(el('div','ttl',r.kind==='inimigo'?'⚔ Ataque de '+r.attr:r.kind==='iniciativa'?'🎲 Iniciativa: quem age primeiro?':r.kind==='cura'?'🧪 '+r.attr:r.kind==='fuga'?'🏃 Fuga (Agilidade)':'🎲 Teste de '+(r.attr||'')));
   const dr=diceRow(r,true), big=el('div','big '+k, r.outcome.toUpperCase()+(r.outcome==='sucesso crítico'?' ✨':r.outcome==='falha crítica'?' 💀':''));
   dr.box.querySelectorAll('.die').forEach(d=>{ const s=parseFloat(d.style.getPropertyValue('--s'))||46; d.style.setProperty('--s','92px');
     d.querySelectorAll('.face').forEach(f=>f.style.transform=f.style.transform.replace(/translateZ\([^)]*\)/,'translateZ(46px)')); });
@@ -643,7 +657,7 @@ function rollPopup(r){
     const close=()=>{ if(closed) return; closed=true; clearTimeout(timer); pop.style.transition='opacity .25s'; pop.style.opacity='0'; setTimeout(()=>{pop.remove(); res();},250); };
     pop.onclick=close;
     dr.done.then(()=>{ big.classList.add('on'); pop.classList.add(k==='sucesso'?'good':k==='falha'?'bad':'mid'); if(k==='falha') pop.classList.add('shake');
-      Sfx.outcome(r.outcome); timer=setTimeout(close,2600); }); });
+      Sfx.outcome(r.good===undefined?r.outcome:(r.outcome.startsWith('crítico')?'falha crítica':r.good?'sucesso':'falha')); timer=setTimeout(close,r.kind==='inimigo'?1900:2600); }); });
 }
 
 /* ---------- mapa SVG (a IA só descreve; o código desenha) ---------- */
@@ -792,7 +806,7 @@ function renderMapPane(){
   (sc.marcos||[]).forEach(m=>{ const b=el('button','pill'); b.innerHTML=`📌 ${esc(m)}`; b.onclick=()=>prefill(`Vou até ${m.toLowerCase()} `); go.append(b); });
   if(go.childNodes.length) p.append(sec('Para onde ir',go));
   const foes=Object.entries(S.inimigos||{}).filter(([n,f])=>!f.derrotado);
-  if(foes.length){ const box=el('div'); foes.forEach(([n,f])=>{ const r=el('div','foe'); r.innerHTML=`<div class="row"><span>⚔ ${esc(n)} <small class="muted">${esc(f.ameaca||'')}</small></span><span>${f.hp}/${f.hp_max}</span></div><div class="b"><i style="width:${100*f.hp/f.hp_max}%"></i></div>`; r.style.cursor='pointer'; r.onclick=()=>prefill(`Ataco ${n} `); box.append(r); }); p.append(sec('Combate',box)); }
+  if(foes.length){ const box=el('div'); foes.forEach(([n,f])=>{ const r=el('div','foe'); r.innerHTML=`<div class="row"><span>⚔ ${esc(n)} <small class="muted">${esc(f.ameaca||'')}${f.defesa?` · def ${f.defesa} · atq +${f.ataque}`:''}</small></span><span>${f.hp}/${f.hp_max}</span></div><div class="b"><i style="width:${100*f.hp/f.hp_max}%"></i></div>`; r.style.cursor='pointer'; r.onclick=()=>inCombat()?sendCombat('atacar',n):prefill(`Ataco ${n} `); box.append(r); }); p.append(sec('Combate',box)); }
   const pres=(S.present||[]); if(pres.length){ const pp=el('div','pills'); pres.forEach(n=>{ const b=el('button','pill'); const d=(S.npcs||{})[n]||{}; b.innerHTML=`💬 ${esc(n)} <small>${esc(d.attitude||'')}</small>`; b.onclick=()=>prefill(`Falo com ${n}: "`); pp.append(b); }); p.append(sec('Aqui com você',pp)); }
   if(S.scene&&S.scene.provisorio&&S.id) setTimeout(()=>ensureScene(false),0);
 }
@@ -889,7 +903,7 @@ function renderLog(){
   (S.log||[]).forEach((t,i)=>{
     const d=el('div','turn'+(i===0?' first':'')); d.style.animation='none';
     if(!t.action.startsWith('(início')) d.append(actBubble(t.action));
-    if(t.roll) d.append(diceRow(t.roll,false).box);
+    (t.rolls||(t.roll?[t.roll]:[])).forEach(r=>d.append(diceRow(r,false).box));
     if(speechMode()!=='off'){ const rb=el('button','btn sm ghost replay','🔊'); rb.title='Ouvir de novo'; rb.onclick=()=>Speech.playText(t.gm); d.append(rb); }
     d.append(gmNode(t.gm)); d.append(...imgNodes(i,t)); if(t.changes&&t.changes.length) d.append(chgBox(t.changes));
     log.append(d);
@@ -898,7 +912,7 @@ function renderLog(){
 }
 const STEPS=['Avaliando a ação…','O Mestre está narrando…','Atualizando o mundo…','Guardando memória…'];
 function setBusy(b){ busy=b; $('#send').disabled=b; $('#mic').disabled=b; $$('#quick .chip').forEach(c=>c.disabled=b); renderHeader();
-  $('#input').placeholder=b?'Aguarde o Mestre… (você já pode ir escrevendo)':'O que você faz?'; }
+  $('#input').placeholder=b?'Aguarde o Mestre… (você já pode ir escrevendo)':inCombat()?'Em combate: descreva como (opcional) e escolha a ação abaixo':'O que você faz?'; }
 async function runStream(path, body, action){
   setBusy(true); Speech.stop();
   const log=$('#log'); if(log.firstChild&&log.firstChild.classList&&log.firstChild.classList.contains('muted')) log.innerHTML='';
@@ -908,14 +922,14 @@ async function runStream(path, body, action){
   const gm=el('div','gm caret'); d.append(prog,gm); log.append(d);
   const scroll=()=>log.scrollTop=log.scrollHeight; scroll();
   const t0=Date.now(), timer=setInterval(()=>ptime.textContent=Math.round((Date.now()-t0)/1000)+' s',500);
-  let ok=false, landed=Promise.resolve(), rolling=false, pending='', got='';
+  let ok=false, landed=Promise.resolve(), rolling=false, pending='', got='', pops=0;
   let gateOpen; Speech.begin(new Promise(r=>gateOpen=r)); // a voz só começa depois que os dados param
   const stepTo=t=>{ const k=STEPS.indexOf(t); [...steps.children].forEach((x,i)=>{x.className=i<k?'done':i===k?'on':'';}); ptxt.textContent=t; };
   try{
     await stream(path,body,ev=>{
       if(ev.type==='status') stepTo(ev.t);
-      else if(ev.type==='roll'){ const dr=diceRow(ev.roll,false); d.insertBefore(dr.box,prog); scroll(); rolling=true;
-        landed=rollPopup(ev.roll).then(()=>{ rolling=false; gm.textContent+=pending; pending=''; scroll(); gateOpen(); }); }
+      else if(ev.type==='roll'){ const dr=diceRow(ev.roll,false); d.insertBefore(dr.box,prog); scroll(); rolling=true; pops++;
+        landed=landed.then(()=>rollPopup(ev.roll)).then(()=>{ if(--pops) return; rolling=false; gm.textContent+=pending; pending=''; scroll(); gateOpen(); }); }
       else if(ev.type==='token'){ got+=ev.t; Speech.feed(ev.t); if(!rolling) gateOpen(); if(rolling) pending+=ev.t; else { gm.textContent+=ev.t; scroll(); } }
       else if(ev.type==='changes'){ d.append(chgBox(ev.changes)); ev.changes.slice(0,3).forEach(c=>toast(c)); }
       else if(ev.type==='state'){ S=ev.state; ok=true; }
@@ -931,6 +945,7 @@ async function runStream(path, body, action){
   $('#input').focus();
 }
 async function sendAction(){
+  if(inCombat()){ toast('⚔ Em combate: escolha uma ação nos botões acima do campo de texto.'); return; }
   const a=$('#input').value.trim(); if(!a||busy||!S||!S.id) return; $('#input').value=''; autoGrow(); closeMenu();
   await runStream('/api/turn',{id:S.id,action:a,model:model(),imgs:imgOn()},a);
 }
@@ -952,9 +967,34 @@ function menuFor(anchor,groups){
   if(!m.querySelector('button')) m.append(el('div','h','nada disponível'));
   m.style.left=anchor.offsetLeft+'px'; $('#quick').append(m); openMenu=m;
 }
+const inCombat=()=>!!(S&&S.combate&&S.combate.ativo);
+const HEAL_RE=/po[cç][aã]o|cura|elixir|bandagem|erva|curativo|t[oô]nico|rem[eé]dio|kit m[eé]dico|ant[ií]doto/i;
+async function sendCombat(acao,alvo,item){
+  if(busy||!S||!S.id) return; const texto=$('#input').value.trim(); $('#input').value=''; autoGrow(); closeMenu();
+  const lbl={atacar:'⚔ Ataco '+alvo,poder:'✨ Poder contra '+alvo,item:'🎒 Uso '+item+(alvo?' contra '+alvo:''),defender:'🛡 Defendo',fugir:'🏃 Tento fugir'}[acao];
+  await runStream('/api/combat',{id:S.id,model:model(),imgs:imgOn(),acao,alvo,item,texto},lbl+(texto?': '+texto:''));
+}
+function renderCombatBar(){
+  const b=$('#combatBar'); document.body.classList.toggle('combat',inCombat()); b.innerHTML=''; if(!inCombat()) return;
+  const cb=S.combate, c=S.character, def=7+(c.attrs.agilidade||0);
+  b.innerHTML=`⚔ <b>COMBATE · rodada ${cb.rodada||1}</b><span>🛡 sua defesa ${def}${cb.defendendo?' (+3)':''}</span>`;
+  const init=el('div','init'); Object.entries(cb.iniciativa||{}).forEach(([n,v])=>{ const s=el('span',n==='Você'?'me':'',`${n} ${v}`); if(n!=='Você'&&!(S.inimigos||{})[n]) s.style.textDecoration='line-through'; init.append(s); });
+  b.append(el('span','muted','ordem:'),init);
+}
 function renderQuick(){
-  const q=$('#quick'); q.innerHTML=''; if(!S) return;
-  const chip=(t,fn)=>{ const b=el('button','chip',t); b.type='button'; b.disabled=busy; b.onclick=e=>{e.stopPropagation(); fn(b);}; q.append(b); };
+  const q=$('#quick'); q.innerHTML=''; if(!S) return; renderCombatBar();
+  const chip=(t,fn,cls)=>{ const b=el('button','chip'+(cls?' '+cls:''),t); b.type='button'; b.disabled=busy; b.onclick=e=>{e.stopPropagation(); fn(b);}; q.append(b); };
+  $('#input').placeholder=busy?'Aguarde o Mestre…':inCombat()?'Em combate: descreva como (opcional) e escolha a ação abaixo':'O que você faz?';
+  if(inCombat()){
+    const foes=Object.entries(S.inimigos||{}).filter(([n,f])=>!f.derrotado&&f.hp>0).map(([n])=>n);
+    const pick=(b,fn)=>foes.length===1?fn(foes[0]):menuFor(b,[['Alvo',foes.map(n=>{ const f=S.inimigos[n]; return [`${n} (${f.hp}/${f.hp_max})`,()=>fn(n)]; })]]);
+    chip('⚔ Atacar',b=>pick(b,n=>sendCombat('atacar',n)),'cact');
+    chip('✨ '+(S.character.power?'Poder':'Magia'),b=>pick(b,n=>sendCombat('poder',n)),'cact');
+    chip('🎒 Usar item',b=>menuFor(b,[['Inventário',S.inventory.map(i=>[i+(HEAL_RE.test(i)?' 💚':''),()=>HEAL_RE.test(i)?sendCombat('item',null,i):pick(b,n=>sendCombat('item',n,i))])]]),'cact');
+    chip('🛡 Defender',()=>sendCombat('defender'),'cact');
+    chip('🏃 Fugir',()=>sendCombat('fugir'),'cact');
+    return;
+  }
   chip('👀 Observar',()=>prefill('Observo com atenção os arredores, procurando detalhes e perigos.'));
   chip('💬 Falar…',b=>menuFor(b,[['Aqui com você',(S.present||[]).map(n=>[n,()=>prefill(`Falo com ${n}: "`)])],['Outro',[['Falar com alguém…',()=>prefill('Falo com ')]]]]));
   chip('🎒 Usar item…',b=>menuFor(b,[['Inventário',S.inventory.map(i=>[i,()=>prefill(`Uso ${i} para `)])]]));
@@ -1257,7 +1297,7 @@ function watchImgs(){ if(!imgOn()||!S||!S.id) return; clearTimeout(imgPoll); let
   imgPoll=setTimeout(tick,4000); }
 
 /* ---------- editor de estado ---------- */
-const EDIT_KEYS=['secret','character','inventory','gold','location','quests','faccoes','journal','npcs','inimigos','facts','summary','places','bible','over'];
+const EDIT_KEYS=['secret','character','inventory','gold','location','quests','faccoes','journal','npcs','inimigos','combate','facts','summary','places','bible','over'];
 function openEdit(){ const o={}; EDIT_KEYS.forEach(k=>o[k]=S[k]); $('#edit').value=JSON.stringify(o,null,1); $('#editErr').textContent=''; $('#editModal').classList.add('on'); }
 $('#saveEdit').onclick=async()=>{
   try{ const st=JSON.parse($('#edit').value); S=(await api('/api/state',{id:S.id,state:st})).state; renderAll(false); $('#editModal').classList.remove('on'); toast('✎ Estado salvo'); }
