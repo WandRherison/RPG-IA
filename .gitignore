@@ -9,3 +9,4 @@ dist/
 *.spec
 *.exe
 *.tmp
+instalador/Output/

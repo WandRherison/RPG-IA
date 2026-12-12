@@ -20,6 +20,11 @@ GAME_URL = f"http://127.0.0.1:{PORT}"
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
 
 
+def open_game(url=GAME_URL):
+    if not os.environ.get("RPG_NO_BROWSER"):
+        webbrowser.open(url)
+
+
 def up(url, timeout=1.5):
     try:
         with urllib.request.urlopen(url, timeout=timeout):
@@ -74,7 +79,7 @@ def main():
     tk.Label(root, textvariable=msg, fg="#cbbfae", bg="#17130f", wraplength=330).pack()
     bar = tk.Frame(root, bg="#17130f")
     bar.pack(pady=10)
-    tk.Button(bar, text="Abrir o jogo", command=lambda: webbrowser.open(GAME_URL)).pack(side="left", padx=6)
+    tk.Button(bar, text="Abrir o jogo", command=lambda: open_game()).pack(side="left", padx=6)
     tk.Button(bar, text="Sair", command=root.destroy).pack(side="left", padx=6)
     state = {"srv": None}
 
@@ -85,10 +90,9 @@ def main():
         ensure_ollama(status)
         if up(GAME_URL + "/api/models"):
             status("O jogo já estava aberto. Pode fechar esta janela.")
-            webbrowser.open(GAME_URL)
+            open_game()
             return
         status("Iniciando o servidor do jogo…")
-        os.environ["RPG_NO_BROWSER"] = "1"
         import server  # noqa: E402  (importado aqui para a janela aparecer antes)
         try:
             srv = server.make_server()
@@ -98,7 +102,7 @@ def main():
         state["srv"] = srv
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         status(f"Jogo rodando em {GAME_URL}\nSaves em {server.DATA}\nFeche esta janela para encerrar.")
-        webbrowser.open(GAME_URL)
+        open_game()
 
     threading.Thread(target=boot, daemon=True).start()
     root.mainloop()
