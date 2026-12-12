@@ -230,6 +230,39 @@ body.combat .chip.cact{background:#3a1d15;border-color:#7a3322;font-weight:600;f
 body.combat .chip.cact:hover{border-color:#ff9a7a}
 .init{display:flex;gap:6px;flex-wrap:wrap}.init span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px}
 .init span.me{border-color:var(--acc);color:var(--acc)}
+/* tela de título */
+#v-home{position:relative;overflow:hidden}
+.ts-bg{position:absolute;inset:0;background:radial-gradient(900px 500px at 50% 30%,#3a2a18 0,transparent 65%),linear-gradient(180deg,#0d0a08,#1a120c);background-size:cover;background-position:center}
+.ts-bg.img{filter:brightness(.42) saturate(1.1);transform:scale(1.06);animation:tsZoom 40s ease-in-out infinite alternate}
+@keyframes tsZoom{to{transform:scale(1.16) translate(-1.5%,-1%)}}
+.ts-shade{position:absolute;inset:0;background:radial-gradient(ellipse at center,#0000 0,#000a 80%)}
+.ember{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:#ffb35a;box-shadow:0 0 8px #ff9a3a;opacity:0;animation:ember linear infinite}
+@keyframes ember{0%{opacity:0;transform:translate(0,0)}10%{opacity:.9}100%{opacity:0;transform:translate(var(--dx),-105vh)}}
+.ts-inner{position:relative;z-index:2;margin:auto;text-align:center;padding:30px 20px;width:min(460px,94vw)}
+.ts-logo{font-size:54px;filter:drop-shadow(0 0 18px #e0ad5588)}
+.ts-title{font:700 clamp(40px,7vw,64px)/1.05 var(--serif);margin:6px 0 4px;color:var(--acc);letter-spacing:1px;text-shadow:0 4px 30px #000,0 0 40px #e0ad5544}
+.ts-sub{color:var(--mut);font:italic 17px var(--serif);margin-bottom:30px}
+.ts-menu{display:flex;flex-direction:column;gap:10px}
+.btn.big{justify-content:center;padding:13px 18px;font-size:16px;border-radius:12px;background:#1d1611cc;backdrop-filter:blur(4px)}
+.btn.big.pri{background:linear-gradient(180deg,#eab866,#d39a3e)}
+.btn.big small{font-weight:400;opacity:.75;font-size:12.5px;margin-left:6px}
+#v-home .ollama{margin-top:22px}
+/* galeria */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:18px}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:zoom-in;transition:transform .15s,border-color .15s}
+.gcard:hover{transform:translateY(-3px);border-color:var(--acc)}
+.gcard img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#0f0c0a}
+.gcard.ret img{aspect-ratio:3/4}
+.gcard .gc{padding:8px 10px}.gcard .gc b{display:block;font:600 14.5px var(--serif)}.gcard .gc small{color:var(--dim);font-size:12px}
+.galtabs{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+/* falante e retrato na fala */
+#speaker{position:absolute;left:max(22px,calc((100% - 760px)/2));bottom:150px;display:none;align-items:center;gap:10px;background:#17130fee;border:1px solid var(--line2);border-radius:999px;padding:5px 16px 5px 5px;box-shadow:0 8px 24px #000a;z-index:6;animation:fadein .2s ease}
+#speaker.on{display:flex}#speaker img,#speaker .avatar{width:54px;height:54px}
+#speaker b{font:600 15px var(--serif);color:var(--acc)}#speaker small{display:block;color:var(--mut);font-size:11.5px}
+#story{position:relative}
+.spkpic{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:-8px;margin-right:6px;border:1px solid var(--line2);cursor:zoom-in}
+.gm.tw{cursor:pointer}
+.mus{font-size:15px}
 /* modais e avisos */
 .modal{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:30;padding:20px}
 .modal.on{display:flex}
@@ -295,26 +328,55 @@ header.top .btn{white-space:nowrap}
   <div class="spacer"></div>
   <div class="hp-pill only-game" id="hpPill" title="Vida"><b id="lvTxt" style="color:var(--acc)"></b><span>❤</span><span id="hpTxt"></span><span class="b"><i id="hpBar"></i></span></div>
   <button class="btn sm icon only-game" id="speakBtn" title="Vozes">🔊</button>
+  <button class="btn sm icon mus" id="musBtn" title="Música">🎵</button>
+  <button class="btn sm icon only-game" id="galBtn" title="Galeria de imagens">🖼</button>
   <button class="btn sm only-game" id="panelBtn">📋<span class="lbl"> Ficha</span></button>
   <button class="btn sm" id="homeBtn">📜<span class="lbl"> Campanhas</span></button>
   <button class="btn sm icon" id="setBtn" title="Configurações">⚙</button>
 </header>
 
 <!-- ===== início ===== -->
-<div class="view on" id="v-home"><div class="center">
-  <h2>Suas campanhas</h2>
-  <div class="muted">Escolha uma aventura para continuar ou comece uma nova.</div>
+<div class="view on" id="v-home">
+  <div class="ts-bg" id="tsBg"></div><div class="ts-shade"></div><div id="embers"></div>
+  <div class="ts-inner">
+    <div class="ts-logo">⚔</div>
+    <h1 class="ts-title">RPG Local</h1>
+    <div class="ts-sub">Aventuras narradas por IA, no seu próprio PC</div>
+    <div class="ts-menu">
+      <button class="btn big pri" id="tsCont">▶ Continuar<small id="tsContSub"></small></button>
+      <button class="btn big" id="tsNew">✨ Nova campanha</button>
+      <button class="btn big" id="tsLoad">📜 Carregar campanha</button>
+      <button class="btn big" id="tsGal">🖼 Galeria</button>
+      <button class="btn big" id="tsSet">⚙ Configurações</button>
+    </div>
+    <div class="ollama" id="ollama"></div>
+  </div>
+</div>
+
+<!-- ===== carregar campanha ===== -->
+<div class="view" id="v-load"><div class="center">
+  <h2 id="loadTitle">Suas campanhas</h2>
+  <div class="muted" id="loadSub">Escolha uma aventura para continuar ou comece uma nova.</div>
   <div class="grid-camps" id="camps"></div>
-  <div class="ollama" id="ollama"></div>
+  <div class="actions"><button class="btn ghost" id="loadBack">← Voltar</button></div>
+</div></div>
+
+<!-- ===== galeria ===== -->
+<div class="view" id="v-gallery"><div class="center">
+  <h2>🖼 Galeria</h2>
+  <div class="muted" id="galSub"></div>
+  <div class="galtabs" id="galTabs"></div>
+  <div class="gal" id="gal"></div>
+  <div class="actions"><button class="btn ghost" id="galBack">← Voltar</button></div>
 </div></div>
 
 <!-- ===== nova campanha ===== -->
 <div class="view" id="v-new"><div class="center">
   <h2>Nova campanha</h2>
-  <div class="stepper"><span id="st1" class="on">1 · Mundo e personagem</span><span id="st2">2 · Revisar o mundo gerado</span></div>
+  <div class="stepper"><span id="sp1" class="on">1 · Mundo</span><span id="sp2">2 · Conceito</span><span id="sp3">3 · Atributos</span><span id="sp4">4 · Aparência</span><span id="sp5">5 · Revisar o mundo</span></div>
   <div id="step1">
-    <div class="cols">
-      <div class="card">
+    <div class="cols" id="cw">
+      <div class="card" id="sub1">
         <h3>🌍 O mundo</h3>
         <label class="f">Cenário onde a aventura acontece</label>
         <textarea id="ctx" rows="6" placeholder="Ex.: Um mundo medieval de magia, com reinos, vilas e criaturas mágicas…"></textarea>
@@ -322,20 +384,31 @@ header.top .btn{white-space:nowrap}
         <label class="f">Ponto de partida</label>
         <input id="cstart" placeholder="Ex.: Acabo de aparecer numa clareira, sem ninguém por perto">
       </div>
-      <div class="card">
-        <h3>🧝 O personagem</h3>
+      <div class="card" id="sub2">
+        <h3>🧝 Conceito do personagem</h3>
         <label class="f">Nome</label><input id="cname" placeholder="Ex.: Iara Vasques">
         <label class="f">Conceito</label><input id="cconcept" placeholder="Ex.: ex-contrabandista que lê mapas antigos">
         <label class="f">Passado secreto <span style="text-transform:none;font-weight:400">(só você sabe)</span></label>
         <textarea id="csecret" rows="2" placeholder="Ex.: Soldado de 2080 que caiu neste mundo tentando voltar no tempo."></textarea>
         <label class="f">Poder ou habilidade especial</label>
         <textarea id="cpower" rows="2" placeholder="Ex.: Poder da criação: cria objetos da imaginação, com risco de esgotamento."></textarea>
-        <label class="f">Atributos</label>
-        <div class="attrs" id="attrs"></div>
+      </div>
+      <div class="card" id="sub3">
+        <h3>🎲 Atributos</h3>
+        <div class="hint">Você tem <b>6 pontos</b> para distribuir (de 0 a 3 em cada). Os testes usam 2d6 + atributo; ao subir de nível você ganha mais pontos.</div>
+        <div class="attrs" id="attrs" style="margin-top:12px"></div>
         <div class="pts" id="pts"></div>
       </div>
+      <div class="card" id="sub4">
+        <h3>🎨 Aparência</h3>
+        <label class="f">Gênero (para o retrato e a voz)</label>
+        <select id="cgen"><option value="masculino">masculino</option><option value="feminino">feminino</option></select>
+        <label class="f">Como o personagem é</label>
+        <textarea id="capp" rows="4" placeholder="Ex.: jovem, cabelo prateado curto, olhos verdes, cicatriz no queixo, casaco de couro gasto e luvas de mecânico."></textarea>
+        <div class="hint">Com as ilustrações ligadas, o retrato em estilo anime é desenhado a partir disto quando a aventura começa (pela internet, Pollinations).</div>
+      </div>
     </div>
-    <div class="actions"><button class="btn pri" id="gen">✨ Gerar mundo</button><button class="btn ghost" id="cancelNew">Cancelar</button></div>
+    <div class="actions"><button class="btn ghost" id="prevSub">← Voltar</button><button class="btn pri" id="nextSub">Próximo →</button><button class="btn pri" id="gen" style="display:none">✨ Gerar mundo</button><button class="btn ghost" id="cancelNew">Cancelar</button></div>
   </div>
   <div id="step2" style="display:none">
     <div class="hint">Revise e edite à vontade. A <b>Bíblia</b> são as regras que a IA terá que respeitar sempre.</div>
@@ -367,6 +440,7 @@ header.top .btn{white-space:nowrap}
   <section id="story">
     <div id="over">💀 O personagem chegou a 0 de vida. Use “Desfazer” para voltar atrás ou continue por sua conta e risco.</div>
     <div id="log"></div>
+    <div id="speaker"></div>
     <div id="composer">
       <div id="combatBar"></div>
       <div class="quick" id="quick"></div>
@@ -424,6 +498,10 @@ header.top .btn{white-space:nowrap}
     <label class="switch"><input type="checkbox" id="imgsOn"> gerar retratos de personagens novos e imagens de lugares novos e momentos épicos (Pollinations, grátis, pela internet)</label>
     <div class="l">Tamanho do texto</div>
     <input type="range" id="fsize" min="15" max="24" step="1">
+    <div class="l">Música ambiente</div>
+    <div style="display:flex;gap:10px;align-items:center"><label class="switch" style="flex:none"><input type="checkbox" id="musOn"> ligada</label><input type="range" id="musVol" min="0" max="100" step="5" title="Volume da música"></div>
+    <div class="l">Texto aos poucos</div>
+    <label class="switch"><input type="checkbox" id="twOn"> mostrar a narração aos poucos (acompanhando a voz, se ligada)</label>
     <div class="l">Animação dos dados</div>
     <label class="switch"><input type="checkbox" id="anim"> mostrar os dados rolando</label>
   </div>
@@ -449,6 +527,7 @@ header.top .btn{white-space:nowrap}
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const reduceMotionQ=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S=null, busy=false, draft=null;
 const LS={get:(k,d)=>{const v=localStorage.getItem(k); return v===null?d:v;}, set:(k,v)=>localStorage.setItem(k,v)};
 const ATTR_N={forca:'Força',agilidade:'Agilidade',mente:'Mente',carisma:'Carisma'};
@@ -508,21 +587,53 @@ $('#model').onchange=()=>{ LS.set('model',model()); loadModels(); };
 
 if(window.speechSynthesis) speechSynthesis.onvoiceschanged=()=>{ if($('#voiceModal').classList.contains('on')) renderVoices(); };
 
-/* ---------- início ---------- */
+/* ---------- tela de título ---------- */
+let CAMPS=[];
+(function embers(){ const b=$('#embers'); if(reduceMotionQ) return; for(let i=0;i<26;i++){ const e=el('i','ember'); e.style.left=(Math.random()*100)+'%'; e.style.setProperty('--dx',(Math.random()*120-60)+'px');
+  e.style.animationDuration=(8+Math.random()*10)+'s'; e.style.animationDelay=(-Math.random()*18)+'s'; const s=2+Math.random()*3; e.style.width=e.style.height=s+'px'; b.append(e); } })();
 async function home(){
-  show('v-home'); S=null; Speech.stop();
-  const box=$('#camps'); box.innerHTML='';
-  let j; try{ j=await api('/api/campaigns'); }catch(e){ toast('⚠ '+e.message,true); return; }
-  const nw=el('div','camp new','+ Nova campanha'); nw.onclick=newCampaign; box.append(nw);
-  j.campaigns.forEach(c=>{
-    const d=el('div','camp'); d.append(el('div','t',c.title), el('div','s',`${c.char}`), el('div','s',`${c.turn} ${c.turn===1?'turno':'turnos'}`+(c.loc?` · 📍 ${c.loc}`:'')), el('div','go','Continuar →'));
-    d.onclick=()=>openCampaign(c.id); box.append(d);
+  show('v-home'); S=null; Speech.stop(); updateMusic();
+  try{ CAMPS=(await api('/api/campaigns')).campaigns; }catch(e){ toast('⚠ '+e.message,true); CAMPS=[]; }
+  const last=CAMPS[0]; $('#tsCont').disabled=!last; $('#tsContSub').textContent=last?' · '+last.title:'';
+  $('#tsLoad').disabled=$('#tsGal').disabled=!CAMPS.length;
+  const bg=$('#tsBg'); bg.classList.remove('img'); bg.style.backgroundImage='';
+  for(const c of CAMPS.slice(0,4)){ try{ const im=Object.values((await api('/api/images?id='+encodeURIComponent(c.id))).images||{}).filter(v=>v.kind!=='retrato');
+      if(im.length){ const pick=im[Math.random()*im.length|0]; bg.style.backgroundImage=`url("${pick.url}")`; bg.classList.add('img'); break; } }catch{} }
+}
+function loadList(mode){
+  show('v-load'); const box=$('#camps'); box.innerHTML='';
+  $('#loadTitle').textContent=mode==='gal'?'🖼 Galeria: escolha a campanha':'📜 Suas campanhas';
+  $('#loadSub').textContent=mode==='gal'?'Veja todos os retratos e cenas gerados numa aventura.':'Escolha uma aventura para continuar ou comece uma nova.';
+  if(mode!=='gal'){ const nw=el('div','camp new','+ Nova campanha'); nw.onclick=newCampaign; box.append(nw); }
+  CAMPS.forEach(c=>{
+    const d=el('div','camp'); d.append(el('div','t',c.title), el('div','s',`${c.char}`), el('div','s',`${c.turn} ${c.turn===1?'turno':'turnos'}`+(c.loc?` · 📍 ${c.loc}`:'')), el('div','go',mode==='gal'?'Ver galeria →':'Continuar →'));
+    d.onclick=()=>mode==='gal'?openGallery(c.id,c.title,'load'):openCampaign(c.id); box.append(d);
   });
 }
-$('#homeBtn').onclick=()=>{ if(!busy) home(); }; $('#logo').onclick=()=>{ if(!busy) home(); }; $('#cancelNew').onclick=home;
+$('#tsCont').onclick=()=>CAMPS[0]&&openCampaign(CAMPS[0].id); $('#tsNew').onclick=newCampaign; $('#tsLoad').onclick=()=>loadList('load');
+$('#tsGal').onclick=()=>loadList('gal'); $('#tsSet').onclick=()=>$('#setModal').classList.add('on'); $('#loadBack').onclick=home;
+$('#homeBtn').onclick=async()=>{ if(busy) return; if(S||!CAMPS.length) await home(); loadList('load'); }; $('#logo').onclick=()=>{ if(!busy) home(); }; $('#cancelNew').onclick=home;
+let galFrom=null;
+async function openGallery(id,title,from){
+  galFrom=from; show('v-gallery'); updateMusic(); const g=$('#gal'); g.innerHTML=''; $('#galSub').textContent=(title||'')+' · carregando…';
+  let im={}; try{ im=(await api('/api/images?id='+encodeURIComponent(id))).images||{}; }catch(e){ toast('⚠ '+e.message,true); }
+  const all=Object.values(im), K={retrato:'👤 Retratos',cena:'📍 Lugares',epico:'⚔ Momentos épicos'};
+  $('#galSub').textContent=`${title||''} · ${all.length} ${all.length===1?'imagem':'imagens'}`+(all.length?'':' — ligue as ilustrações em ⚙ Configurações para gerar retratos e cenas.');
+  let cur='todas'; const tabs=$('#galTabs');
+  const draw=()=>{ g.innerHTML=''; tabs.innerHTML='';
+    [['todas','Todas'],...Object.entries(K)].forEach(([k,l])=>{ const n=k==='todas'?all.length:all.filter(v=>v.kind===k).length; if(!n&&k!=='todas') return;
+      const b=el('button','btn sm'+(cur===k?' pri':''),`${l} (${n})`); b.onclick=()=>{cur=k; draw();}; tabs.append(b); });
+    all.filter(v=>cur==='todas'||v.kind===cur).sort((a,b)=>(a.kind!=='retrato')-(b.kind!=='retrato')||(a.turn??0)-(b.turn??0)).forEach(v=>{
+      const c=el('div','gcard'+(v.kind==='retrato'?' ret':'')), i=el('img'); i.src=v.url; i.loading='lazy'; const cap=el('div','gc');
+      cap.append(el('b',null,(v.kind==='retrato'?'👤 ':v.kind==='epico'?'⚔ ':'📍 ')+(v.kind==='epico'?(v.desc||'Momento épico'):v.nome)),el('small',null,(v.kind==='epico'?'📍 '+v.nome+' · ':'')+(v.turn!=null?`turno ${v.turn+1}`:'')));
+      c.append(i,cap); c.onclick=()=>zoomImg(v.url); g.append(c); }); };
+  draw();
+}
+$('#galBack').onclick=()=>{ if(galFrom==='game'&&S){ show('game'); renderAll(false); updateMusic(); } else loadList('gal'); };
+$('#galBtn').onclick=()=>{ if(S&&S.id&&!busy) openGallery(S.id,S.title,'game'); };
 async function openCampaign(id){
   try{ S=(await api('/api/campaign?id='+encodeURIComponent(id))).state; }catch(e){ toast('⚠ '+e.message,true); return; }
-  show('game'); renderAll(true); $('#input').focus();
+  show('game'); IMGS.cid=null; renderAll(true); $('#input').focus(); updateMusic();
 }
 
 /* ---------- nova campanha ---------- */
@@ -532,15 +643,25 @@ function renderAttrs(){
   Object.keys(ATTR_N).forEach(k=>{
     const a=el('div','attr'), n=el('div','n',ATTR_N[k]); n.append(el('small',null,ATTR_D[k]));
     const m=el('button',null,'−'), v=el('div','v',attrs[k]), p=el('button',null,'+'); m.type=p.type='button';
-    m.onclick=()=>{attrs[k]=Math.max(0,attrs[k]-1);renderAttrs();}; p.onclick=()=>{attrs[k]=Math.min(3,attrs[k]+1);renderAttrs();};
+    const used=()=>Object.values(attrs).reduce((a,b)=>a+b,0);
+    m.onclick=()=>{attrs[k]=Math.max(0,attrs[k]-1);renderAttrs();}; p.onclick=()=>{ if(used()>=6) return toast('Os 6 pontos já foram usados: tire de outro atributo.'); attrs[k]=Math.min(3,attrs[k]+1);renderAttrs();};
     a.append(n,m,v,p); box.append(a);
   });
   const t=Object.values(attrs).reduce((a,b)=>a+b,0);
-  $('#pts').innerHTML=`Total: <b>${t}</b> pontos · sugestão: 6 (equilibrado) a 8 (herói). Testes usam 2d6 + atributo.`;
+  $('#pts').innerHTML=`Pontos restantes: <b>${6-t}</b> de 6`;
 }
-function newCampaign(){ show('v-new'); setStep(1); $('#newErr').textContent=''; renderAttrs(); $('#ctx').focus(); }
-function setStep(n){ $('#step1').style.display=n===1?'':'none'; $('#step2').style.display=n===2?'':'none'; $('#st1').classList.toggle('on',n===1); $('#st2').classList.toggle('on',n===2); }
-$('#back1').onclick=()=>setStep(1);
+let sub=1;
+function newCampaign(){ show('v-new'); setSub(1); $('#newErr').textContent=''; renderAttrs(); $('#ctx').focus(); updateMusic(); }
+function setStep(n){ $('#step1').style.display=n===1?'':'none'; $('#step2').style.display=n===2?'':'none'; for(let i=1;i<=5;i++) $('#sp'+i).classList.toggle('on',n===2?i===5:i===sub); }
+function setSub(n){ sub=n; for(let i=1;i<=4;i++) $('#sub'+i).style.display=i===n?'':'none'; $('#cw').style.gridTemplateColumns='1fr';
+  $('#prevSub').style.visibility=n>1?'visible':'hidden'; $('#nextSub').style.display=n<4?'':'none'; $('#gen').style.display=n===4?'':'none'; setStep(1); }
+$('#prevSub').onclick=()=>setSub(Math.max(1,sub-1));
+$('#nextSub').onclick=()=>{ $('#newErr').textContent='';
+  if(sub===1&&!$('#ctx').value.trim()){ $('#newErr').textContent='Descreva o cenário do mundo.'; return; }
+  if(sub===2&&!$('#cname').value.trim()){ $('#newErr').textContent='Dê um nome ao personagem.'; return; }
+  if(sub===3&&Object.values(attrs).reduce((a,b)=>a+b,0)>6){ $('#newErr').textContent='Use no máximo 6 pontos.'; return; }
+  setSub(sub+1); };
+$('#back1').onclick=()=>{ setSub(4); };
 function busyLine(id,t){ const b=$(id); b.innerHTML=''; if(t){ b.append(el('div','spin'),el('span',null,t)); } }
 function npcRow(n){
   const r=el('div','npc-row'), nm=el('input'), ds=el('input'), at=el('select'), rm=el('button','btn sm','✕');
@@ -551,7 +672,7 @@ function npcRow(n){
 $('#addNpc').onclick=()=>$('#npcRows').append(npcRow({}));
 async function generate(){
   const name=$('#cname').value.trim(), ctx=$('#ctx').value.trim();
-  if(!name||!ctx){ $('#newErr').textContent='Preencha o cenário e o nome do personagem.'; return; }
+  if(!name||!ctx){ $('#newErr').textContent='Preencha o cenário e o nome do personagem.'; setSub(!ctx?1:2); return; }
   $('#newErr').textContent=''; busyLine('#newStatus','A IA está criando o mundo… (cerca de um minuto)');
   $('#gen').disabled=$('#regen').disabled=true;
   try{
@@ -568,12 +689,12 @@ $('#gen').onclick=generate; $('#regen').onclick=generate;
 $('#start').onclick=async()=>{
   const npcs=$$('#npcRows .npc-row').map(r=>{const [n,d,a]=r.querySelectorAll('input,select'); return {nome:n.value.trim(),descricao:d.value.trim(),atitude:a.value};}).filter(n=>n.nome);
   const body={model:model(),imgs:imgOn(),context:$('#ctx').value,
-    character:{name:$('#cname').value.trim(),concept:$('#cconcept').value.trim(),attrs:{...attrs},secret:$('#csecret').value.trim(),power:$('#cpower').value.trim()},
+    character:{name:$('#cname').value.trim(),concept:$('#cconcept').value.trim(),attrs:{...attrs},secret:$('#csecret').value.trim(),power:$('#cpower').value.trim(),aparencia:$('#capp').value.trim(),genero:$('#cgen').value},
     draft:{title:$('#d-title').value,bible:$('#d-bible').value,location:{name:$('#d-locn').value,desc:$('#d-locd').value},
       inventory:$('#d-inv').value.split(',').map(s=>s.trim()).filter(Boolean),opening:$('#d-open').value,quest:$('#d-quest').value,npcs}};
   S={log:[],journal:{},faccoes:{},character:{name:body.character.name,hp:10,hp_max:10,level:1,xp:0,points:0,equip:{},attrs:{...attrs},concept:body.character.concept,power:body.character.power},
      inventory:body.draft.inventory,gold:10,location:body.draft.location,quests:[],npcs:{},facts:[],bible:body.draft.bible,title:body.draft.title,present:[]};
-  show('game'); renderAll(true); $('#log').innerHTML='';
+  show('game'); renderAll(true); $('#log').innerHTML=''; updateMusic();
   await runStream('/api/start',body,null);
 };
 
@@ -582,7 +703,7 @@ const PIPS={1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],4:[[27,2
   5:[[27,27],[73,27],[50,50],[27,73],[73,73]],6:[[27,25],[73,25],[27,50],[73,50],[27,75],[73,75]]};
 const FACE_POS={1:'',6:'rotateY(180deg)',3:'rotateY(90deg)',4:'rotateY(-90deg)',2:'rotateX(90deg)',5:'rotateX(-90deg)'};
 const FACE_ROT={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
-const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion=reduceMotionQ;
 function makeDie(size){
   const d=el('div','die'); d.style.setProperty('--s',size+'px'); const c=el('div','cube');
   for(let v=1;v<=6;v++){ const f=el('div','face f'+v); f.style.transform=`${FACE_POS[v]} translateZ(${size/2}px)`;
@@ -775,7 +896,7 @@ async function ensureScene(regen){
   if(sceneTry[key]==='busy'||(!regen&&sceneTry[key])) return;
   sceneTry[key]='busy'; renderMapPane();
   try{ const j=await api('/api/scene',{id:S.id,model:model(),regen:!!regen}); sceneTry[key]='ok';
-       if(S&&S.id+'|'+S.location.name===key){ S.scene=j.scene; if(!busy) renderMapPane(); } }
+       if(S&&S.id+'|'+S.location.name===key){ S.scene=j.scene; if(!busy) renderMapPane(); updateMusic(); } }
   catch(e){ sceneTry[key]='erro'; if(S&&!busy) renderMapPane(); }
 }
 
@@ -888,14 +1009,18 @@ function renderHeader(){
   $('#over').style.display=S.over?'block':'none';
   $('#bUndo').disabled=$('#bRedo').disabled=!S.can_undo||busy; $('#bEdit').disabled=busy||!S.id;
 }
-function renderPanel(){ renderMapPane(); renderCharPane(); renderWorldPane(); renderDiaryPane(); renderTabs(); renderHeader(); renderQuick(); }
+function renderPanel(){ renderMapPane(); renderCharPane(); renderWorldPane(); renderDiaryPane(); renderTabs(); renderHeader(); renderQuick(); updateMusic(); }
 function renderAll(scrollEnd){ renderLog(); renderPanel(); if(scrollEnd) $('#log').scrollTop=$('#log').scrollHeight; }
 
 /* ---------- história ---------- */
 function chgBox(list){ const d=el('div','chg'); (list||[]).forEach(c=>d.append(el('span',null,c))); return d; }
+function portraitFor(name){ if(!name) return null; const ex=imgFor('retrato',name); if(ex) return ex;
+  const w=normJs(name).split(/[^a-z0-9]+/).filter(x=>x.length>=3);
+  return Object.values(IMGS.map).find(v=>v.kind==='retrato'&&normJs(v.nome).split(/[^a-z0-9]+/).some(x=>x.length>=3&&w.includes(x)))||null; }
 function gmNode(text){ const g=el('div','gm');
   text.split('\n').forEach((line,i)=>{ if(i) g.append('\n'); const m=line.match(/^(\s*[—–-]?\s*)\**([A-ZÀ-Ý][\wÀ-ú'-]*(?:,?\s+(?:d[aeo]s?|[aeo]|[A-ZÀ-Ý][\wÀ-ú'-]*)){0,4})\**(\s*:\s*)([“"«].*)$/);
-    if(m){ g.append(m[1]); g.append(el('span','spk',m[2]+':')); g.append(' '+m[4]); } else g.append(line); });
+    if(m){ g.append(m[1]); const pi=imgOn()&&portraitFor(m[2]); if(pi){ const im=el('img','spkpic'); im.src=pi.url; im.title=m[2]; im.onclick=()=>zoomImg(pi.url); g.append(im); }
+      g.append(el('span','spk',m[2]+':')); g.append(' '+m[4]); } else g.append(line); });
   return g; }
 function actBubble(a){ const d=el('div','act'); d.append(el('div',null,a)); return d; }
 function renderLog(){
@@ -924,13 +1049,14 @@ async function runStream(path, body, action){
   const t0=Date.now(), timer=setInterval(()=>ptime.textContent=Math.round((Date.now()-t0)/1000)+' s',500);
   let ok=false, landed=Promise.resolve(), rolling=false, pending='', got='', pops=0;
   let gateOpen; Speech.begin(new Promise(r=>gateOpen=r)); // a voz só começa depois que os dados param
+  const twOn=LS.get('tw','1')==='1'; if(twOn){ TW.start(gm,Speech.on(),()=>{ if(log.scrollHeight-log.scrollTop-log.clientHeight<160) scroll(); }); gm.classList.add('tw'); }
   const stepTo=t=>{ const k=STEPS.indexOf(t); [...steps.children].forEach((x,i)=>{x.className=i<k?'done':i===k?'on':'';}); ptxt.textContent=t; };
   try{
     await stream(path,body,ev=>{
       if(ev.type==='status') stepTo(ev.t);
       else if(ev.type==='roll'){ const dr=diceRow(ev.roll,false); d.insertBefore(dr.box,prog); scroll(); rolling=true; pops++;
-        landed=landed.then(()=>rollPopup(ev.roll)).then(()=>{ if(--pops) return; rolling=false; gm.textContent+=pending; pending=''; scroll(); gateOpen(); }); }
-      else if(ev.type==='token'){ got+=ev.t; Speech.feed(ev.t); if(!rolling) gateOpen(); if(rolling) pending+=ev.t; else { gm.textContent+=ev.t; scroll(); } }
+        TW.paused=true; landed=landed.then(()=>rollPopup(ev.roll)).then(()=>{ if(--pops) return; rolling=false; TW.paused=false; if(!twOn) gm.textContent+=pending; pending=''; scroll(); gateOpen(); }); }
+      else if(ev.type==='token'){ got+=ev.t; Speech.feed(ev.t); if(!rolling) gateOpen(); if(twOn){ TW.add(ev.t); } else if(rolling) pending+=ev.t; else { gm.textContent+=ev.t; scroll(); } }
       else if(ev.type==='changes'){ d.append(chgBox(ev.changes)); ev.changes.slice(0,3).forEach(c=>toast(c)); }
       else if(ev.type==='state'){ S=ev.state; ok=true; }
       else if(ev.type==='error') throw new Error(ev.t);
@@ -939,7 +1065,9 @@ async function runStream(path, body, action){
     d.append(el('div','err','⚠ '+e.message+'\nO turno não foi salvo. Tente de novo.'));
     if(action&&!$('#input').value) $('#input').value=action;
   }
-  await landed; gateOpen(); Speech.flush(); clearInterval(timer); prog.remove(); gm.classList.remove('caret');
+  await landed; gateOpen(); Speech.flush();
+  if(twOn){ if(!ok) TW.skip(); TW.end(); ptxt.textContent='Narrando… (clique no texto para ver tudo)'; await TW.done; }
+  clearInterval(timer); prog.remove(); gm.classList.remove('caret');
   setBusy(false);
   if(ok){ renderAll(false); scroll(); watchImgs(); if((S.character.points||0)>0&&(S.log.at(-1)?.changes||[]).some(c=>c.startsWith('⭐'))) setTimeout(openLevel,600); }
   $('#input').focus();
@@ -1171,12 +1299,15 @@ const Speech={
   },
   async pump(g){
     if(this.playing) return; this.playing=true; await this.gate;
+    Music.duck(true);
     while(g===this.gen&&this.q.length){
       const it=this.q.shift(); await it.ready; if(g!==this.gen) break;
-      if(it.url) await new Promise(res=>{ const a=new Audio(it.url); this.audio=a; a.onended=a.onerror=()=>{URL.revokeObjectURL(it.url);res();}; a.play().catch(res); });
-      else await this.local(it);
+      showSpeaker(it);
+      if(it.url) await new Promise(res=>{ const a=new Audio(it.url); this.audio=a; a.onloadedmetadata=()=>TW.part(it.text,a.duration); a.onended=a.onerror=()=>{URL.revokeObjectURL(it.url);res();}; a.play().catch(res); });
+      else { TW.part(it.text,it.text.length/14/(it.info&&it.info.rate||1.03)); await this.local(it); }
     }
-    if(g===this.gen) this.playing=false;
+    showSpeaker(null); Music.duck(false);
+    if(g===this.gen){ this.playing=false; TW.release(); }
   },
   local(it){ return new Promise(res=>{ if(!window.speechSynthesis) return res();
     const info=it.info||{}, v=it.speaker==='narrador'?pickLocal('narrador'):pickLocalFor(info); if(!v) return res();
@@ -1268,6 +1399,107 @@ function renderVoices(){
         cs.append(w); }); }).catch(()=>{});
   }
 }
+
+/* ---------- texto aos poucos: acompanha a voz quando ela está ligada ---------- */
+const TW={active:false,node:null,full:'',shown:0,limit:0,speed:45,sync:false,paused:false,ended:false,iv:null,onTick:null,_res:null,done:Promise.resolve(),last:0,
+  start(node,sync,onTick){ this.stop(); Object.assign(this,{active:true,node,full:'',shown:0,limit:sync?0:Infinity,sync,paused:false,ended:false,onTick,speed:45,last:Date.now()});
+    this.done=new Promise(r=>this._res=r); this.iv=setInterval(()=>this.tick(),40); node.onclick=()=>this.skip(); node.title='Clique para mostrar todo o texto'; },
+  add(t){ if(this.active) this.full+=t; },
+  part(text,dur){ if(!this.active||!this.sync) return; const probe=String(text).trim().slice(0,24); const from=Math.max(0,Math.floor(this.shown)-8);
+    const i=probe?this.full.indexOf(probe,from):-1; let end=i>=0?i+String(text).trim().length:Math.floor(this.shown)+String(text).length;
+    end=Math.min(end,this.full.length); if(end<=this.limit) return; this.limit=end; this.last=Date.now(); this.speed=Math.max(6,(end-this.shown)/Math.max(.4,(dur||1)*.9)); },
+  release(){ this.limit=Infinity; this.sync=false; },
+  end(){ this.ended=true; if(this.sync&&!Speech.playing) this.release(); },
+  skip(){ if(!this.active) return; this.limit=Infinity; this.sync=false; this.shown=this.full.length; this.paint(); if(this.ended) this.finish(); },
+  paint(){ this.node.textContent=this.full.slice(0,Math.floor(this.shown)); this.onTick&&this.onTick(); },
+  tick(){ if(!this.active||this.paused) return; const cap=Math.min(this.full.length,this.limit);
+    if(this.sync&&Date.now()-this.last>25000) this.release(); // a voz travou: segue sem ela
+    if(this.shown<cap){ const sp=this.sync?this.speed:Math.max(45,(cap-this.shown)/2.5); this.shown=Math.min(cap,this.shown+sp*.04); this.paint(); }
+    if(this.ended&&Math.floor(this.shown)>=this.full.length) this.finish(); },
+  finish(){ clearInterval(this.iv); this.active=false; this.node.textContent=this.full; this.node.onclick=null; this.node.classList.remove('tw'); const r=this._res; this._res=null; r&&r(); },
+  stop(){ if(this.iv) clearInterval(this.iv); if(this.active){ this.active=false; const r=this._res; this._res=null; r&&r(); } }
+};
+function showSpeaker(it){ const b=$('#speaker'); if(!b) return;
+  if(!it||it.speaker==='narrador'||!S){ b.classList.remove('on'); return; }
+  const name=(it.info&&it.info.speaker)||it.speaker, pi=portraitFor(name); b.innerHTML='';
+  if(pi){ const im=el('img','portrait'); im.src=pi.url; b.append(im); } else b.append(el('div','avatar',(name||'?')[0].toUpperCase()));
+  const t=el('div'); t.append(el('b',null,name),el('small',null,'falando…')); b.append(t); b.classList.add('on'); }
+
+/* ---------- música ambiente (gerada na hora pelo navegador; sem arquivos de áudio) ---------- */
+const NOTE=n=>440*Math.pow(2,(n-69)/12);
+const MOODS={
+  titulo:{bpm:64,chords:[[50,57,62,65],[46,53,58,62],[48,55,60,64],[45,52,57,61]],scale:[62,65,67,69,72,74],lead:.18,pad:'sine'},
+  floresta:{bpm:72,chords:[[45,52,57,60],[41,48,53,57],[48,55,60,64],[43,50,55,59]],scale:[69,72,74,76,79,81],lead:.22,pad:'sine',wind:true,birds:true},
+  taverna:{bpm:112,chords:[[50,54,57,62],[55,59,62,67],[57,61,64,69],[50,54,57,62]],scale:[74,76,78,81,83,86],lute:true,perc:'tav'},
+  cidade:{bpm:88,chords:[[48,52,55,60],[53,57,60,65],[55,59,62,67],[48,52,55,60]],scale:[72,74,76,79,81,84],bells:true,pad:'triangle'},
+  masmorra:{bpm:52,chords:[[40,47,52,53],[38,45,50,51],[40,47,52,55],[41,48,53,54]],scale:[64,65,68,71],lead:.08,pad:'sawtooth',drone:28,drips:true},
+  combate:{bpm:140,chords:[[40,47,52,55],[36,43,48,52],[38,45,50,53],[35,42,47,50]],bass:true,perc:'war',stabs:true},
+  chefe:{bpm:152,chords:[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,49]],bass:true,perc:'boss',stabs:true,drone:26,choir:true}
+};
+const Music={ctx:null,master:null,duckG:null,bus:null,mood:null,iv:null,next:0,step:0,layers:[],
+  on(){ return LS.get('music','1')==='1'; }, vol(){ return (+LS.get('musvol','35'))/100; },
+  init(){ if(this.ctx) return true; const a=Sfx.ac(); if(!a) return false; this.ctx=a;
+    this.master=a.createGain(); this.master.gain.value=this.vol()*.55; this.duckG=a.createGain(); this.duckG.connect(this.master);
+    const comp=a.createDynamicsCompressor(); this.master.connect(comp).connect(a.destination);
+    const rv=a.createConvolver(), len=a.sampleRate*2.6, b=a.createBuffer(2,len,a.sampleRate);
+    for(let c=0;c<2;c++){ const d=b.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.4); }
+    rv.buffer=b; this.rev=a.createGain(); const rg=a.createGain(); rg.gain.value=.32; this.rev.connect(rv); rv.connect(rg); rg.connect(this.duckG); return true; },
+  setVol(){ if(this.master) this.master.gain.setTargetAtTime(this.on()?this.vol()*.55:0,this.ctx.currentTime,.3); },
+  duck(d){ if(this.duckG) this.duckG.gain.setTargetAtTime(d?.4:1,this.ctx.currentTime,.4); },
+  stop(){ if(this.bus){ const b=this.bus, t=this.ctx.currentTime; b.gain.setTargetAtTime(0,t,.6); const L=this.layers; setTimeout(()=>{ L.forEach(n=>{try{n.stop();}catch{}}); b.disconnect(); },3500); }
+    this.bus=null; this.layers=[]; this.mood=null; clearInterval(this.iv); this.iv=null; },
+  set(m){ if(!this.on()){ this.stop(); return; } if(m===this.mood) return; if(!this.init()) return; if(this.ctx.state!=='running') return;
+    this.stop(); this.mood=m; const a=this.ctx, M=MOODS[m]; this.bus=a.createGain(); this.bus.gain.value=0; this.bus.connect(this.duckG); this.bus.connect(this.rev);
+    this.bus.gain.setTargetAtTime(1,a.currentTime,1.2); this.step=0; this.next=a.currentTime+.1;
+    if(M.wind) this.noise(380,.05,true); if(M.drone) this.droneOsc(M.drone); if(M.choir) this.choirPad();
+    this.iv=setInterval(()=>this.tick(),30); },
+  noise(freq,vol,sweep){ const a=this.ctx, b=a.createBuffer(1,a.sampleRate*3,a.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const s=a.createBufferSource(); s.buffer=b; s.loop=true; const f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=.6; const g=a.createGain(); g.gain.value=vol;
+    if(sweep){ const l=a.createOscillator(), lg=a.createGain(); l.frequency.value=.07; lg.gain.value=200; l.connect(lg).connect(f.frequency); l.start(); this.layers.push(l); }
+    s.connect(f).connect(g).connect(this.bus); s.start(); this.layers.push(s); },
+  droneOsc(n){ const a=this.ctx; [0,8].forEach(dt=>{ const o=a.createOscillator(); o.type='sawtooth'; o.frequency.value=NOTE(n); o.detune.value=dt; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=180; const g=a.createGain(); g.gain.value=.09;
+    o.connect(f).connect(g).connect(this.bus); o.start(); this.layers.push(o); }); },
+  choirPad(){ const a=this.ctx; [50,57,62].forEach(n=>[-6,6].forEach(c=>{ const o=a.createOscillator(); o.type='sawtooth'; o.frequency.value=NOTE(n); o.detune.value=c; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900; const g=a.createGain(); g.gain.value=.018;
+    o.connect(f).connect(g).connect(this.bus); o.start(); this.layers.push(o); })); },
+  note(n,t,dur,type,vol,opt={}){ const a=this.ctx, o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=NOTE(n);
+    if(opt.vib){ const l=a.createOscillator(), lg=a.createGain(); l.frequency.value=5; lg.gain.value=4; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t+dur+.1); }
+    let out=o; if(opt.lp){ const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(opt.lp,t); if(opt.sweep) f.frequency.exponentialRampToValueAtTime(opt.sweep,t+dur); o.connect(f); out=f; }
+    out.connect(g).connect(this.bus); const at=opt.at??.02; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+at); g.gain.exponentialRampToValueAtTime(.0005,t+dur); o.start(t); o.stop(t+dur+.05);
+    if(opt.harm){ this.note(n+12,t,dur*.6,'sine',vol*.35,{at}); } },
+  hit(t,kind){ const a=this.ctx;
+    if(kind==='kick'){ const o=a.createOscillator(), g=a.createGain(); o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+.25); g.gain.setValueAtTime(.55,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g).connect(this.bus); o.start(t); o.stop(t+.35); return; }
+    const len=kind==='hat'?.04:kind==='tom'?.22:.16, b=a.createBuffer(1,Math.floor(a.sampleRate*len),a.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+    const s=a.createBufferSource(); s.buffer=b; const f=a.createBiquadFilter(); f.type=kind==='hat'?'highpass':'bandpass'; f.frequency.value=kind==='hat'?7000:kind==='tom'?220:1800; const g=a.createGain(); g.gain.value=kind==='hat'?.12:kind==='tom'?.6:.35;
+    s.connect(f).connect(g).connect(this.bus); s.start(t); },
+  tick(){ if(!this.bus) return; const a=this.ctx, M=MOODS[this.mood]; const sd=60/M.bpm/2;
+    if(this.next<a.currentTime-1) this.next=a.currentTime+.05; // a aba ficou em segundo plano: não acumula notas atrasadas
+    while(this.next<a.currentTime+.2){ const t=this.next, st=this.step, bar=Math.floor(st/8)%M.chords.length, ch=M.chords[bar], pos=st%8;
+      if(pos===0&&M.pad!==undefined) ch.forEach(n=>this.note(n,t,sd*8.4,M.pad,M.pad==='sawtooth'?.025:.05,{at:sd*2,lp:M.pad==='sawtooth'?700:2400}));
+      if(M.lead&&Math.random()<M.lead&&pos%2===0) this.note(M.scale[Math.random()*M.scale.length|0],t,sd*3,'sine',.06,{vib:true,at:.08});
+      if(M.lute){ const n=ch[[0,1,2,3,2,1,2,3][pos]]+12; this.note(n,t,sd*1.6,'triangle',.07,{lp:2600,at:.005}); if(pos===0||pos===4) this.note(ch[0]-12,t,sd*3,'triangle',.09,{at:.01}); if(Math.random()<.18) this.note(M.scale[Math.random()*M.scale.length|0],t,sd*1.5,'square',.018,{lp:1800,at:.01}); }
+      if(M.bells&&Math.random()<.22) this.note(M.scale[Math.random()*M.scale.length|0],t,1.6,'sine',.06,{harm:true,at:.005});
+      if(M.birds&&Math.random()<.025){ const o=a.createOscillator(), g=a.createGain(), f0=2200+Math.random()*1800; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f0*1.4,t+.08); o.frequency.exponentialRampToValueAtTime(f0*.9,t+.16);
+        g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.025,t+.02); g.gain.exponentialRampToValueAtTime(.0005,t+.18); o.connect(g).connect(this.bus); o.start(t); o.stop(t+.2); }
+      if(M.drips&&Math.random()<.04){ this.note(84+(Math.random()*8|0),t,.25,'sine',.05,{at:.003}); }
+      if(M.bass){ this.note(ch[0]-12,t,sd*.9,'sawtooth',.11,{lp:420,at:.005}); }
+      if(M.stabs&&(pos===0||pos===3||pos===6)&&st%16<8) ch.slice(1).forEach(n=>this.note(n,t,sd*1.2,'sawtooth',.03,{lp:1600,sweep:500,at:.005}));
+      if(M.perc==='tav'){ if(pos%4===2) this.hit(t,'snare'); if(pos%2===1) this.hit(t,'hat'); }
+      if(M.perc==='war'){ if(pos===0||pos===4) this.hit(t,'kick'); if(pos===2||pos===6) this.hit(t,'snare'); this.hit(t,'hat'); }
+      if(M.perc==='boss'){ if(pos%2===0) this.hit(t,'kick'); if(pos===4) this.hit(t,'snare'); if(pos===7||pos===6) this.hit(t,'tom'); }
+      this.next+=sd; this.step++; } }
+};
+const MOOD_OF={taverna:'taverna',casa:'taverna',vila:'cidade',cidade:'cidade',castelo:'cidade',templo:'cidade',masmorra:'masmorra',caverna:'masmorra',ruinas:'masmorra'};
+function updateMusic(){
+  let m='titulo';
+  if(S&&$('#game').classList.contains('on')){ if(S.combate&&S.combate.ativo) m=Object.values(S.inimigos||{}).some(f=>!f.derrotado&&f.ameaca==='chefe')?'chefe':'combate';
+    else { const nm=normJs((S.location||{}).name||''); m=/tavern|estalagem|hospedaria|bar\b|pousada/.test(nm)?'taverna':/masmorra|caverna|cripta|ruina|catacumba|tumulo|esgoto|mina\b/.test(nm)?'masmorra':/cidade|vila|aldeia|porto|cais|mercado|praca|castelo|palacio|templo|rua|bairro/.test(nm)?'cidade':(MOOD_OF[(S.scene||{}).tipo]||'floresta'); } }
+  Music.set(m); $('#musBtn').textContent=Music.on()?'🎵':'🔇'; $('#musBtn').title=Music.on()?'Música ligada ('+m+') · clique para desligar':'Música desligada';
+}
+document.addEventListener('pointerdown',()=>{ const a=Sfx.ac(); if(a&&!Music.mood) setTimeout(updateMusic,60); },true);
+$('#musBtn').onclick=()=>{ LS.set('music',Music.on()?'0':'1'); $('#musOn').checked=Music.on(); if(!Music.on()) Music.stop(); updateMusic(); };
+$('#musOn').checked=Music.on(); $('#musOn').onchange=()=>{ LS.set('music',$('#musOn').checked?'1':'0'); if(!Music.on()) Music.stop(); updateMusic(); };
+$('#musVol').value=LS.get('musvol','35'); $('#musVol').oninput=()=>{ LS.set('musvol',$('#musVol').value); Music.setVol(); };
+$('#twOn').checked=LS.get('tw','1')==='1'; $('#twOn').onchange=()=>LS.set('tw',$('#twOn').checked?'1':'0');
 
 /* ---------- imagens (Pollinations, grátis): retratos de personagens novos e cenas importantes ---------- */
 const IMGS={cid:null,map:{}};

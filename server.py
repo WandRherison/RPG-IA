@@ -203,6 +203,26 @@ def plain(st):
 
 
 # ----------------------------------------------------------------- criação
+DRAFT_SCHEMA = {  # formato travado: o modelo não se perde gerando JSON quebrado (e não precisa repetir)
+    "type": "object",
+    "properties": {
+        "titulo": {"type": "string"},
+        "biblia": {"type": "array", "minItems": 6, "maxItems": 8, "items": {"type": "string"}},
+        "local_inicial": {"type": "object", "properties": {"nome": {"type": "string"}, "descricao": {"type": "string"}},
+                          "required": ["nome", "descricao"]},
+        "cena_inicial": {"type": "string"},
+        "npcs": {"type": "array", "maxItems": 4, "items": {
+            "type": "object",
+            "properties": {"nome": {"type": "string"}, "descricao": {"type": "string"},
+                           "atitude": {"type": "string", "enum": ["amistoso", "neutro", "hostil"]},
+                           "genero": {"type": "string", "enum": ["feminino", "masculino"]}},
+            "required": ["nome", "descricao", "atitude", "genero"]}},
+        "inventario": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+    },
+    "required": ["titulo", "biblia", "local_inicial", "cena_inicial", "npcs", "inventario"],
+}
+
+
 def make_draft(ctx, char, model):
     sys_msg = (
         "Você cria mundos para RPG de texto em português do Brasil. "
@@ -225,7 +245,7 @@ REGRAS DA CRIAÇÃO:
 Formato JSON:
 {{
  "titulo": "título curto da campanha",
- "biblia": "de 6 a 8 regras curtas e ESTRITAS do MUNDO, uma por linha começando com '- ' (tom, tecnologia, como a magia funciona, o que é impossível, perigos, facções)",
+ "biblia": ["de 6 a 8 regras curtas e ESTRITAS do MUNDO, uma por item (tom, tecnologia, como a magia funciona, o que é impossível, perigos, facções)"],
  "local_inicial": {{"nome": "nome do local", "descricao": "duas frases"}},
  "cena_inicial": "2 a 3 frases: o ponto exato de partida e o que o jogador percebe ao redor",
  "npcs": [{{"nome": "", "descricao": "uma frase", "atitude": "amistoso|neutro|hostil", "genero": "feminino|masculino"}}],
@@ -233,7 +253,7 @@ Formato JSON:
 }}
 Inclua exatamente 3 NPCs, habitantes do mundo que o jogador ainda NÃO conhece."""
     d = llm_json(model, [{"role": "system", "content": sys_msg}, {"role": "user", "content": user}],
-                 retries=2, num_predict=900)
+                 retries=1, num_predict=900, schema=DRAFT_SCHEMA)
     if not d:
         raise RuntimeError("O modelo não devolveu um mundo válido. Tente novamente.")
     bib = d.get("biblia", "")
@@ -271,7 +291,9 @@ def build_state(body):
         "context": body.get("context", ""),
         "bible": dr.get("bible", ""),
         "character": {"name": ch["name"], "concept": ch.get("concept", ""), "attrs": attrs,
-                      "power": ch.get("power", ""), "hp": 10, "hp_max": 10},
+                      "power": ch.get("power", ""), "hp": 10, "hp_max": 10,
+                      "aparencia": str(ch.get("aparencia", ""))[:400],
+                      "genero": ch.get("genero") if ch.get("genero") in ("feminino", "masculino") else ""},
         "secret": ch.get("secret", ""),
         "opening": dr.get("opening", ""),
         "gold": 10,
@@ -1838,7 +1860,8 @@ def image_brief(st, kind, name="", desc=""):
     if kind == "retrato":
         if norm(name) == norm(st["character"]["name"]):
             c = st["character"]
-            return f"Retrato (busto) do protagonista {c['name']}: {c.get('concept', '')}. Mundo: {world}"
+            return (f"Retrato (busto) do protagonista {c['name']}: {c.get('concept', '')}. "
+                    + (f"Aparência: {c['aparencia']}. " if c.get("aparencia") else "") + f"Mundo: {world}")
         d = st.get("npcs", {}).get(name, {})
         return f"Retrato (busto) de {name}: {d.get('desc', '')}. Atitude: {d.get('attitude', '')}. Mundo: {world}"
     sc = cached_scene(st) or {}
@@ -1874,6 +1897,8 @@ def image_prompt(st, kind, name="", model=None, desc=""):
     # sem o modelo local: começa com um assunto em inglês, que o gerador entende melhor
     if kind == "retrato":
         d = st.get("npcs", {}).get(name, {})
+        if norm(name) == norm(st["character"]["name"]):
+            d = {"genero": st["character"].get("genero"), "desc": st["character"].get("aparencia", "")}
         g = d.get("genero") or guess_gender(name, d.get("desc", "") or st["character"].get("concept", ""))
         lead = "anime fantasy portrait of a " + ("woman" if g == "feminino" else "man") + ", "
     else:
@@ -2384,7 +2409,7 @@ if __name__ == "__main__":
               "ainda está aberto. Feche aquela janela (ou finalize o python.exe no Gerenciador de Tarefas) e rode de novo.")
         raise SystemExit(1)
     url = f"http://127.0.0.1:{PORT}"
-    print(f"RPG local rodando em {url}  (Ctrl+C para sair)  [versão com ficha, diário, missões, facções e combate por turnos]")
+    print(f"RPG local rodando em {url}  (Ctrl+C para sair)  [versão com ficha, diário, combate por turnos, música e galeria]")
     if not os.environ.get("RPG_NO_BROWSER"):
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
