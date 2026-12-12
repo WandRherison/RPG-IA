@@ -97,7 +97,7 @@ def has_whisper(py):
 def start_external(py):
     """Sobe o server.py (que vem dentro do .exe) com o Python do PC. Devolve o processo, ou None se não subiu."""
     here = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    env = dict(os.environ, RPG_DATA=DATA, RPG_NO_BROWSER="1", PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, RPG_DATA=DATA, RPG_NO_BROWSER="1", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
     os.makedirs(DATA, exist_ok=True)
     log = open(LOG, "a", encoding="utf-8")
     p = subprocess.Popen([py, os.path.join(here, "server.py")], cwd=here, env=env, creationflags=NO_WINDOW,
