@@ -1,0 +1,11 @@
+# dados pessoais e chaves: nunca vão para o GitHub
+config.json
+saves/
+backup-*/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.exe
+*.tmp

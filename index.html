@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RPG Local</title>
+<style>
+:root{
+  --bg:#13100d;--bg2:#1a1612;--panel:#201a15;--panel2:#2a221b;--line:#3b3026;--line2:#4d3f31;
+  --txt:#ece3d3;--mut:#a39581;--dim:#7a6d5c;--acc:#e0ad55;--acc2:#b8542f;--ok:#86b872;--bad:#d9634f;--info:#7fb0c9;
+  --story:19px;--r:12px;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 30% -10%,#2a2016 0,transparent 60%),var(--bg);color:var(--txt);font:15px/1.5 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--acc)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#3b3026;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+/* botões e campos */
+.btn{background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:10px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s,transform .05s}
+.btn:hover:not(:disabled){border-color:var(--acc)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:linear-gradient(180deg,#eab866,#d39a3e);color:#1c1308;border-color:#d39a3e;font-weight:650}
+.btn.ghost{background:transparent;border-color:transparent}.btn.ghost:hover:not(:disabled){background:var(--panel2);border-color:var(--line)}
+.btn.sm{padding:4px 10px;font-size:13px;border-radius:8px}
+.btn.icon{padding:8px 10px}
+input,textarea,select{background:#0f0c0a;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;width:100%;outline:none;transition:border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical}
+label.f{display:block;font-weight:650;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 6px}
+.hint{color:var(--mut);font-size:13px;margin-top:5px}
+.err{color:var(--bad);font-size:14px;margin:10px 0;white-space:pre-wrap}
+.err:empty{display:none}
+.muted{color:var(--mut)}
+h2{font:600 26px var(--serif);margin:0 0 4px;color:var(--txt)}
+/* topo */
+header.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#17130fcc;backdrop-filter:blur(6px);z-index:5}
+.logo{font:700 18px var(--serif);color:var(--acc);letter-spacing:.4px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.camp-title{font:600 16px var(--serif);color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hp-pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 10px;font-size:13px;white-space:nowrap}
+.hp-pill .b{width:90px;height:8px;border-radius:6px;background:#0f0c0a;overflow:hidden}
+.hp-pill .b i{display:block;height:100%;background:linear-gradient(90deg,#c24a3a,#e0735a);transition:width .6s}
+.spacer{flex:1}
+.only-game{display:none}
+body.in-game .only-game{display:flex}
+/* telas */
+.view{display:none;flex:1;min-height:0}.view.on{display:flex}
+.center{max-width:980px;margin:0 auto;padding:34px 20px 60px;width:100%;overflow:auto}
+.scroll{overflow:auto;flex:1}
+/* início */
+.grid-camps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
+.camp{background:linear-gradient(180deg,var(--panel),#1b1612);border:1px solid var(--line);border-radius:var(--r);padding:18px;cursor:pointer;transition:border-color .15s,transform .15s;display:flex;flex-direction:column;gap:6px;min-height:130px}
+.camp:hover{border-color:var(--acc);transform:translateY(-2px)}
+.camp .t{font:600 19px var(--serif)}
+.camp .s{color:var(--mut);font-size:13px}
+.camp .go{margin-top:auto;color:var(--acc);font-weight:600;font-size:14px}
+.camp.new{border-style:dashed;align-items:center;justify-content:center;color:var(--acc);font-weight:600;font-size:16px;background:transparent}
+.ollama{margin-top:18px;font-size:13px;color:var(--mut)}
+/* criação */
+.stepper{display:flex;gap:8px;margin:14px 0 6px;font-size:13px}
+.stepper span{padding:4px 12px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.stepper span.on{border-color:var(--acc);color:var(--acc)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 18px 18px}
+.card h3{font:600 17px var(--serif);margin:14px 0 0;color:var(--acc)}
+.attrs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.attr{background:#0f0c0a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px}
+.attr .n{flex:1;font-size:14px}.attr .n small{display:block;color:var(--dim);font-size:11.5px}
+.attr .v{font:700 20px var(--serif);width:22px;text-align:center;color:var(--acc)}
+.attr button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+.attr button:hover{border-color:var(--acc)}
+.pts{font-size:13px;color:var(--mut);margin-top:8px}
+.npc-row{display:grid;grid-template-columns:150px 1fr 120px 34px;gap:8px;margin-bottom:8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;align-items:center}
+.busy-line{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px;margin-top:14px}
+.busy-line:empty{display:none}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--acc);animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* jogo */
+#game{display:none}
+#game.on{display:grid;grid-template-columns:minmax(0,1fr) 410px;width:100%}
+#story{display:flex;flex-direction:column;min-width:0;min-height:0}
+#log{flex:1;overflow-y:auto;padding:26px max(22px,calc((100% - 760px)/2)) 30px;scroll-behavior:smooth}
+.turn{margin-bottom:30px;animation:fadein .35s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+.act{display:flex;justify-content:flex-end;margin-bottom:12px}
+.act div{background:linear-gradient(180deg,#3a2c1c,#30251a);border:1px solid #5a4429;color:#f1dcb4;border-radius:16px 16px 4px 16px;padding:9px 14px;max-width:80%;font-size:15px;white-space:pre-wrap}
+.gm{font:var(--story)/1.7 var(--serif);white-space:pre-wrap;color:#efe6d6}
+.turn.first .gm::first-letter{font-size:2.6em;float:left;line-height:.9;margin:6px 8px 0 0;color:var(--acc)}
+.chg{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
+.chg span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--mut)}
+.progress{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13.5px;margin:6px 0 10px}
+.progress .steps{display:flex;gap:4px}
+.progress .steps i{width:22px;height:4px;border-radius:3px;background:var(--line)}
+.progress .steps i.on{background:var(--acc)}
+.progress .steps i.done{background:#8a6a35}
+.progress .t{font-variant-numeric:tabular-nums;color:var(--dim)}
+.caret::after{content:"▍";color:var(--acc);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#over{display:none;background:#3a1a14;color:#f6c0b0;font-size:14px;padding:9px 14px;text-align:center;border-bottom:1px solid #5a2a20}
+/* compositor */
+#composer{border-top:1px solid var(--line);background:#17130fee;padding:10px max(22px,calc((100% - 760px)/2)) 14px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;position:relative}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--acc)}
+.chip:disabled{opacity:.45;cursor:default}
+.inrow{display:flex;gap:8px;align-items:flex-end}
+#input{flex:1;min-height:48px;max-height:200px;resize:none;font-size:15px;line-height:1.45;padding:12px 14px;border-radius:14px}
+#mic{height:48px;width:52px;justify-content:center;font-size:19px;border-radius:14px}
+#send{height:48px;border-radius:14px;padding:0 20px}
+#mic.rec{background:#7a2318;border-color:var(--bad);animation:pulse 1.1s infinite}
+#mic.wait{opacity:.7;cursor:progress}
+@keyframes pulse{50%{box-shadow:0 0 0 7px #d9634f33}}
+#voiceMsg{font-size:12.5px;color:var(--mut);margin-top:6px}
+#voiceMsg:empty{display:none}
+.kbd{font-size:11.5px;color:var(--dim);margin-top:6px}
+.menu{position:absolute;bottom:100%;margin-bottom:6px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:6px;min-width:220px;max-height:280px;overflow:auto;box-shadow:0 10px 30px #000a;z-index:20}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.menu button:hover{background:var(--panel2)}
+.menu .h{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);padding:6px 10px 2px}
+/* painel lateral */
+#panel{border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;padding:8px 10px 0;gap:4px;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:9px 6px;cursor:pointer;color:var(--mut);font-weight:600;font-size:14px}
+.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.pane{display:none;padding:14px 16px 20px;overflow:auto;flex:1}
+.pane.on{display:block}
+.sec{margin-bottom:18px}
+.sec h4{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--acc)}
+.locname{font:600 18px var(--serif)}
+.locdesc{color:var(--mut);font-size:13.5px;margin-top:2px}
+.map{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0f0c0a;cursor:zoom-in;position:relative}
+.map svg{display:block;width:100%;height:auto}
+.map .badge{position:absolute;left:8px;top:8px;background:#000a;border:1px solid var(--line);color:var(--mut);font-size:11.5px;border-radius:999px;padding:2px 9px;display:flex;gap:6px;align-items:center}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #0008}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer}
+.pill:hover{border-color:var(--acc)}
+.pill small{color:var(--dim)}
+.who{display:flex;align-items:center;gap:12px}
+.avatar{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2c477,#a8732c);color:#1c1308;font:700 20px var(--serif);display:flex;align-items:center;justify-content:center;flex:none;border:2px solid #5a4429}
+.who .n{font:600 19px var(--serif)}.who .c{color:var(--mut);font-size:13px}
+.hpbig{margin-top:12px}
+.hpbig .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+.hpbig .b{height:12px;border-radius:8px;background:#0f0c0a;border:1px solid var(--line);overflow:hidden}
+.hpbig .b i{display:block;height:100%;background:linear-gradient(90deg,#c24a3a,#e0735a);transition:width .6s}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+.stat b{display:block;font:700 20px var(--serif);color:var(--acc)}
+.stat span{font-size:11.5px;color:var(--mut)}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:7px 10px;border:1px solid var(--line);background:var(--panel);border-radius:10px;margin-bottom:6px;font-size:13.5px}
+.list li.click{cursor:pointer}.list li.click:hover{border-color:var(--acc)}
+.list li.empty{border-style:dashed;background:none;color:var(--dim)}
+.list .att{float:right;font-size:11.5px;border-radius:999px;padding:0 8px;border:1px solid}
+.list .d{display:block;color:var(--mut);font-size:12.5px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+details summary{cursor:pointer;font-size:13.5px;color:var(--mut)}
+details div{white-space:pre-wrap;font-size:13px;margin-top:8px;color:var(--txt)}
+.tools{display:flex;gap:6px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.tools .btn{flex:1;justify-content:center}
+/* dados 3D */
+.dice{display:flex;align-items:center;gap:14px;margin:2px 0 14px;flex-wrap:wrap}
+.dice .pair{display:flex;gap:12px;perspective:600px;padding:4px 2px;position:relative;z-index:2}
+.die{width:var(--s,44px);height:var(--s,44px);position:relative}
+.die .cube{position:absolute;inset:0;transform-style:preserve-3d}
+.die .face{position:absolute;inset:0;background:linear-gradient(145deg,#f6ecd8,#d8c6a2);border:1px solid #8a7656;border-radius:18%;box-shadow:inset 0 0 6px #0004}
+.die .face i{position:absolute;width:18%;height:18%;margin:-9% 0 0 -9%;border-radius:50%;background:#2b1d10;box-shadow:inset 0 1px 1px #0008}
+.die .face.f1 i{background:#a8472f;width:24%;height:24%;margin:-12% 0 0 -12%}
+.die .shadow{position:absolute;left:8%;right:8%;bottom:-9px;height:8px;border-radius:50%;background:#0008;filter:blur(3px)}
+.dice.crit .face{box-shadow:0 0 14px #86b872,inset 0 0 6px #0004}
+.dice.fumble .face{box-shadow:0 0 14px #d9634f,inset 0 0 6px #0004}
+.dice .res{font-size:14px;opacity:0;transition:opacity .35s;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+.dice .res.on{opacity:1}
+.dice .res b{font-size:15.5px}
+/* popup grande da rolagem */
+#rollPop{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#000a;backdrop-filter:blur(3px);animation:rpIn .25s ease-out;cursor:pointer}
+#rollPop .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 44px 28px;min-width:min(520px,90vw);text-align:center;box-shadow:0 20px 60px #000c;transform:scale(1);transition:box-shadow .4s}
+#rollPop .ttl{font-size:15px;color:var(--mut);margin-bottom:18px;letter-spacing:.04em;text-transform:uppercase}
+#rollPop .dice{flex-direction:column;justify-content:center;gap:26px;margin:0}
+#rollPop .dice .pair{gap:30px;padding:10px 0 20px}
+#rollPop .dice .res{font-size:18px;padding:10px 18px}
+#rollPop .dice .res b{font-size:20px}
+#rollPop .big{font-size:34px;font-weight:700;margin-top:16px;opacity:0;transform:scale(.6);transition:all .35s cubic-bezier(.2,1.6,.4,1)}
+#rollPop .big.on{opacity:1;transform:scale(1)}
+#rollPop .hint{font-size:12px;color:var(--mut);margin-top:14px}
+#rollPop.good .card{box-shadow:0 0 50px #86b87299,0 20px 60px #000c}
+#rollPop.bad .card{box-shadow:0 0 50px #d9634f99,0 20px 60px #000c}
+#rollPop.bad.shake .card{animation:rpShake .45s}
+@keyframes rpIn{from{opacity:0}to{opacity:1}}
+@keyframes rpShake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.die.dmg .face{background:linear-gradient(145deg,#e9a48f,#b5523b);border-color:#6e2a1c}
+.die.dmg .face i{background:#2a0d06}
+.dsep{align-self:center;color:var(--mut);font-size:15px}
+.hitline{margin-top:3px;font-size:13.5px}
+.foe{margin-bottom:8px}.foe .row{display:flex;justify-content:space-between;font-size:13.5px}
+.foe .b{height:6px;background:#0006;border-radius:4px;overflow:hidden;margin-top:3px}.foe .b i{display:block;height:100%;background:#d9634f}
+.sucesso{color:var(--ok)}.falha{color:var(--bad)}.parcial{color:var(--acc)}
+/* ficha: nível, XP, equipamento, missões, facções, diário */
+.lvl{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--mut)}
+.lvl b.nv{background:linear-gradient(180deg,#eab866,#d39a3e);color:#1c1308;border-radius:8px;padding:2px 9px;font-size:13px}
+.lvl .b{flex:1;height:8px;border-radius:6px;background:#0f0c0a;border:1px solid var(--line);overflow:hidden}
+.lvl .b i{display:block;height:100%;background:linear-gradient(90deg,#7fb0c9,#a6d2e6);transition:width .6s}
+.ptsbtn{margin-top:10px;width:100%;justify-content:center;animation:pulse 1.6s infinite}
+.eq{display:grid;grid-template-columns:92px 1fr;gap:6px 8px;align-items:center;font-size:13.5px}
+.eq select{padding:5px 8px;font-size:13px}
+.eq small{grid-column:2;color:var(--dim);font-size:12px;margin-top:-4px}
+.q{padding:8px 10px;border:1px solid var(--line);background:var(--panel);border-radius:10px;margin-bottom:6px;font-size:13.5px}
+.q.concluida{opacity:.65}.q.falhou{opacity:.55;text-decoration:line-through}
+.q .qb{float:right;display:flex;gap:4px}.q .qb button{padding:1px 7px;font-size:12px}
+.q .st{display:block;color:var(--mut);font-size:12.5px;margin:3px 0 0 18px;cursor:pointer}
+.q .st.done{color:var(--ok);text-decoration:line-through}
+.fac{margin-bottom:9px;font-size:13.5px}.fac .row{display:flex;justify-content:space-between}
+.fac .bar{position:relative;height:8px;background:#0f0c0a;border:1px solid var(--line);border-radius:6px;margin-top:3px;overflow:hidden}
+.fac .bar i{position:absolute;top:0;bottom:0}.fac .bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line2)}
+.chap{border-left:3px solid var(--acc);padding:4px 0 4px 12px;margin-bottom:14px}
+.chap b{font:600 15.5px var(--serif);display:block}.chap small{color:var(--dim);font-size:11.5px}
+.chap div{font:14px/1.6 var(--serif);color:#e6dccb;margin-top:4px;white-space:pre-wrap}
+.lvchoice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.lvchoice button{padding:14px;text-align:left;flex-direction:column;align-items:flex-start}
+.lvchoice button b{font:700 18px var(--serif);color:var(--acc)}
+/* modais e avisos */
+.modal{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:30;padding:20px}
+.modal.on{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:20px;width:min(560px,96vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c}
+.modal .box.wide{width:min(760px,96vw);display:flex;flex-direction:column;gap:10px}
+.modal h3{margin:0 0 4px;font:600 20px var(--serif)}
+#edit{height:55vh;font-family:Consolas,monospace;font-size:13px}
+.set{display:grid;grid-template-columns:160px 1fr;gap:10px 14px;align-items:center;margin-top:14px}
+.set .l{font-size:14px;color:var(--mut)}
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+.switch input{width:auto}
+.vsec{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.vsec h4{margin:0 0 8px;color:var(--acc);font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+.vsec h5{margin:12px 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.vrow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.vrow select{max-width:170px}
+.cvrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.cvrow .vrow{flex-wrap:wrap}
+.cvrow textarea{width:100%;min-height:44px;font-size:12.5px;margin-top:4px}
+.art{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative;cursor:zoom-in;background:#0f0c0a}
+.art img{display:block;width:100%;height:auto}
+.art .cap{position:absolute;left:8px;bottom:8px;background:#000a;color:var(--mut);font-size:11px;border-radius:999px;padding:2px 9px}
+.artbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.portrait{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #5a4429;flex:none;cursor:zoom-in}
+.newnpc{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mut)}
+.newnpc .portrait{width:64px;height:64px}
+.npcpic{width:38px;height:38px;border-radius:50%;object-fit:cover;float:left;margin:0 8px 4px 0;border:1px solid var(--line)}
+#mapBig img{max-width:100%;max-height:82vh;display:block;margin:auto;border-radius:10px}
+.vrow .vt{flex:1;min-width:0}.vrow .vt b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrow .vt small{color:var(--dim);font-size:12px}
+.vrow .vl{width:170px;font-size:13.5px;color:var(--mut)}
+.vrow select{flex:1}
+.gm .spk{color:var(--acc);font-weight:700}
+.turn .replay{float:right;opacity:.5;margin-top:-4px}.turn:hover .replay{opacity:1}
+#mapModal{cursor:zoom-out}
+#mapModal .box{padding:0;overflow:hidden;width:min(1000px,96vw);background:#0f0c0a}
+#mapModal svg{display:block;width:100%;height:auto}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:40;pointer-events:none}
+.toast{background:var(--panel);border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:10px;padding:9px 14px;font-size:13.5px;box-shadow:0 8px 24px #000a;max-width:360px;animation:fadein .25s ease}
+.toast.bad{border-left-color:var(--bad)}
+.youpulse{animation:yp 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes yp{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.6);opacity:0}}
+.rain{animation:rain .5s linear infinite}
+@keyframes rain{to{transform:translate(-6px,22px)}}
+@media (prefers-reduced-motion:reduce){.youpulse,#mic.rec,.rain,.turn{animation:none}}
+/* telas menores: o painel vira gaveta */
+#panelBtn{display:none}
+@media(max-width:1000px){
+  #game.on{grid-template-columns:1fr}
+  #panel{position:fixed;right:0;top:57px;bottom:0;width:min(420px,94vw);transform:translateX(100%);transition:transform .25s;z-index:15;box-shadow:-10px 0 40px #000a}
+  body.panel-open #panel{transform:none}
+  #panelBtn{display:inline-flex}
+  .cols{grid-template-columns:1fr}
+  .hp-pill .b{display:none}
+}
+@media(max-width:600px){.npc-row{grid-template-columns:1fr 1fr}.camp-title{display:none}.lbl{display:none}.logo span{display:none}header.top{gap:6px;padding:10px}}
+header.top .btn{white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo" id="logo" title="Campanhas">⚔ <span>RPG Local</span></div>
+  <div class="camp-title only-game" id="campTitle"></div>
+  <div class="spacer"></div>
+  <div class="hp-pill only-game" id="hpPill" title="Vida"><b id="lvTxt" style="color:var(--acc)"></b><span>❤</span><span id="hpTxt"></span><span class="b"><i id="hpBar"></i></span></div>
+  <button class="btn sm icon only-game" id="speakBtn" title="Vozes">🔊</button>
+  <button class="btn sm only-game" id="panelBtn">📋<span class="lbl"> Ficha</span></button>
+  <button class="btn sm" id="homeBtn">📜<span class="lbl"> Campanhas</span></button>
+  <button class="btn sm icon" id="setBtn" title="Configurações">⚙</button>
+</header>
+
+<!-- ===== início ===== -->
+<div class="view on" id="v-home"><div class="center">
+  <h2>Suas campanhas</h2>
+  <div class="muted">Escolha uma aventura para continuar ou comece uma nova.</div>
+  <div class="grid-camps" id="camps"></div>
+  <div class="ollama" id="ollama"></div>
+</div></div>
+
+<!-- ===== nova campanha ===== -->
+<div class="view" id="v-new"><div class="center">
+  <h2>Nova campanha</h2>
+  <div class="stepper"><span id="st1" class="on">1 · Mundo e personagem</span><span id="st2">2 · Revisar o mundo gerado</span></div>
+  <div id="step1">
+    <div class="cols">
+      <div class="card">
+        <h3>🌍 O mundo</h3>
+        <label class="f">Cenário onde a aventura acontece</label>
+        <textarea id="ctx" rows="6" placeholder="Ex.: Um mundo medieval de magia, com reinos, vilas e criaturas mágicas…"></textarea>
+        <div class="hint">Descreva só o mundo. O passado do personagem fica no campo secreto, para a IA não tratá-lo como algo que todos sabem.</div>
+        <label class="f">Ponto de partida</label>
+        <input id="cstart" placeholder="Ex.: Acabo de aparecer numa clareira, sem ninguém por perto">
+      </div>
+      <div class="card">
+        <h3>🧝 O personagem</h3>
+        <label class="f">Nome</label><input id="cname" placeholder="Ex.: Iara Vasques">
+        <label class="f">Conceito</label><input id="cconcept" placeholder="Ex.: ex-contrabandista que lê mapas antigos">
+        <label class="f">Passado secreto <span style="text-transform:none;font-weight:400">(só você sabe)</span></label>
+        <textarea id="csecret" rows="2" placeholder="Ex.: Soldado de 2080 que caiu neste mundo tentando voltar no tempo."></textarea>
+        <label class="f">Poder ou habilidade especial</label>
+        <textarea id="cpower" rows="2" placeholder="Ex.: Poder da criação: cria objetos da imaginação, com risco de esgotamento."></textarea>
+        <label class="f">Atributos</label>
+        <div class="attrs" id="attrs"></div>
+        <div class="pts" id="pts"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn pri" id="gen">✨ Gerar mundo</button><button class="btn ghost" id="cancelNew">Cancelar</button></div>
+  </div>
+  <div id="step2" style="display:none">
+    <div class="hint">Revise e edite à vontade. A <b>Bíblia</b> são as regras que a IA terá que respeitar sempre.</div>
+    <div class="cols" style="margin-top:6px">
+      <div class="card">
+        <label class="f">Título</label><input id="d-title">
+        <label class="f">Bíblia do mundo</label><textarea id="d-bible" rows="10"></textarea>
+      </div>
+      <div class="card">
+        <label class="f">Local inicial</label><input id="d-locn"><textarea id="d-locd" rows="2" style="margin-top:6px"></textarea>
+        <label class="f">Cena inicial (onde a história começa)</label><textarea id="d-open" rows="3"></textarea>
+        <label class="f">Inventário inicial (separado por vírgulas)</label><input id="d-inv">
+        <label class="f">Missão inicial (vazio = começar livre)</label><input id="d-quest">
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <label class="f">Habitantes do mundo (o jogador ainda não os conhece)</label>
+      <div id="npcRows"></div>
+      <button class="btn sm" id="addNpc">+ Adicionar NPC</button>
+    </div>
+    <div class="actions"><button class="btn pri" id="start">⚔ Começar aventura</button><button class="btn" id="regen">↻ Gerar outro mundo</button><button class="btn ghost" id="back1">← Voltar</button></div>
+  </div>
+  <div class="err" id="newErr"></div>
+  <div class="busy-line" id="newStatus"></div>
+</div></div>
+
+<!-- ===== jogo ===== -->
+<div class="view" id="game">
+  <section id="story">
+    <div id="over">💀 O personagem chegou a 0 de vida. Use “Desfazer” para voltar atrás ou continue por sua conta e risco.</div>
+    <div id="log"></div>
+    <div id="composer">
+      <div class="quick" id="quick"></div>
+      <form id="form" class="inrow">
+        <textarea id="input" rows="1" placeholder="O que você faz?"></textarea>
+        <button class="btn" type="button" id="mic" title="Falar (Ctrl+Espaço). Clique de novo para parar.">🎤</button>
+        <button class="btn pri" id="send">Enviar</button>
+      </form>
+      <div id="voiceMsg"></div>
+      <div class="kbd">Enter envia · Shift+Enter quebra linha · Ctrl+Espaço fala</div>
+    </div>
+  </section>
+  <aside id="panel">
+    <div class="tabs">
+      <button class="tab on" data-tab="map">🗺 Mapa</button>
+      <button class="tab" data-tab="char">🧝 Personagem</button>
+      <button class="tab" data-tab="world">🌍 Mundo</button>
+      <button class="tab" data-tab="diary">📖 Diário</button>
+    </div>
+    <div class="pane on" id="p-map"></div>
+    <div class="pane" id="p-char"></div>
+    <div class="pane" id="p-world"></div>
+    <div class="pane" id="p-diary"></div>
+    <div class="tools">
+      <button class="btn sm" id="bUndo" title="Volta o último turno">↶ Desfazer</button>
+      <button class="btn sm" id="bRedo" title="Desfaz e joga a mesma ação de novo">↻ Refazer</button>
+      <button class="btn sm" id="bEdit" title="Corrigir o estado do mundo">✎ Editar</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ===== modais ===== -->
+<div class="modal" id="editModal"><div class="box wide">
+  <h3>Editar estado do mundo</h3>
+  <span class="hint">Corrija qualquer erro da IA: vida, itens, NPCs, fatos, bíblia… Isso vira a verdade para os próximos turnos.</span>
+  <textarea id="edit"></textarea>
+  <div class="err" id="editErr"></div>
+  <div class="actions" style="margin:0"><button class="btn pri" id="saveEdit">Salvar</button><button class="btn ghost" data-close>Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="setModal"><div class="box">
+  <h3>⚙ Configurações</h3>
+  <div class="set">
+    <div class="l">Modelo da IA</div><select id="model"></select>
+    <div class="l">Entrada por voz</div>
+    <select id="voice">
+      <option value="auto">Automático (só local)</option>
+      <option value="whisper">Whisper local (no PC)</option>
+      <option value="device">Navegador, no dispositivo</option>
+      <option value="cloud">Navegador, nuvem ☁</option>
+    </select>
+    <div class="l">Vozes da história</div>
+    <div style="display:flex;gap:8px"><select id="speech"><option value="off">Desligadas</option><option value="local">Vozes do Windows (offline)</option><option value="fish">Fish Audio (nuvem, grátis)</option></select><button class="btn sm" id="voicesBtn" type="button">🎭 Vozes…</button></div>
+    <div class="l">Ilustrações</div>
+    <label class="switch"><input type="checkbox" id="imgsOn"> gerar retratos de personagens novos e imagens de lugares novos e momentos épicos (Pollinations, grátis, pela internet)</label>
+    <div class="l">Tamanho do texto</div>
+    <input type="range" id="fsize" min="15" max="24" step="1">
+    <div class="l">Animação dos dados</div>
+    <label class="switch"><input type="checkbox" id="anim"> mostrar os dados rolando</label>
+  </div>
+  <div class="hint" id="voiceInfo" style="margin-top:14px"></div>
+  <div class="actions"><button class="btn pri" data-close>Pronto</button></div>
+</div></div>
+
+<div class="modal" id="voiceModal"><div class="box wide">
+  <h3>🎭 Vozes da história</h3>
+  <div id="vbody"></div>
+  <div class="actions" style="margin:0"><button class="btn pri" data-close>Pronto</button></div>
+</div></div>
+
+<div class="modal" id="lvlModal"><div class="box">
+  <h3>⭐ Subiu de nível!</h3>
+  <div class="hint" id="lvlInfo"></div>
+  <div class="lvchoice" id="lvlChoice"></div>
+  <div class="actions"><button class="btn ghost" data-close>Depois</button></div>
+</div></div>
+
+<div class="modal" id="mapModal"><div class="box" id="mapBig"></div></div>
+<div id="toasts"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let S=null, busy=false, draft=null;
+const LS={get:(k,d)=>{const v=localStorage.getItem(k); return v===null?d:v;}, set:(k,v)=>localStorage.setItem(k,v)};
+const ATTR_N={forca:'Força',agilidade:'Agilidade',mente:'Mente',carisma:'Carisma'};
+const ATTR_D={forca:'lutar, erguer, resistir',agilidade:'esquivar, escalar, furtar',mente:'magia, saber, perceber',carisma:'convencer, enganar, liderar'};
+
+function el(tag,cls,text){const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const normJs=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function toast(msg,bad){ const t=el('div','toast'+(bad?' bad':''),msg); $('#toasts').append(t); setTimeout(()=>t.remove(),bad?7000:4200); }
+async function api(path, body){
+  const r=await fetch(path,{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});
+  const j=await r.json(); if(j.error) throw new Error(j.error); return j;
+}
+async function stream(path, body, onEv){
+  const r=await fetch(path,{method:'POST',body:JSON.stringify(body)});
+  if(!r.ok||!r.body){ throw new Error((await r.json()).error||'erro'); }
+  const rd=r.body.getReader(), dec=new TextDecoder(); let buf='';
+  for(;;){
+    const {done,value}=await rd.read(); if(done)break;
+    buf+=dec.decode(value,{stream:true}); let i;
+    while((i=buf.indexOf('\n'))>=0){ const l=buf.slice(0,i); buf=buf.slice(i+1); if(l.trim()) onEv(JSON.parse(l)); }
+  }
+}
+function show(id){
+  $$('.view').forEach(v=>v.classList.remove('on')); $('#'+id).classList.add('on');
+  document.body.classList.toggle('in-game',id==='game'); document.body.classList.remove('panel-open');
+}
+const model=()=>$('#model').value;
+/* modais */
+$$('.modal').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m||e.target.hasAttribute('data-close')||m.id==='mapModal') m.classList.remove('on'); }));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') $$('.modal.on').forEach(m=>m.classList.remove('on')); });
+$('#setBtn').onclick=()=>$('#setModal').classList.add('on');
+$('#panelBtn').onclick=()=>document.body.classList.toggle('panel-open');
+
+/* ---------- configurações ---------- */
+function applyPrefs(){
+  document.documentElement.style.setProperty('--story',LS.get('fsize','19')+'px');
+  $('#fsize').value=LS.get('fsize','19'); $('#anim').checked=LS.get('anim','1')==='1';
+}
+$('#fsize').oninput=()=>{ LS.set('fsize',$('#fsize').value); applyPrefs(); };
+$('#anim').onchange=()=>LS.set('anim',$('#anim').checked?'1':'0');
+$('#imgsOn').checked=LS.get('imgs','1')==='1'; $('#imgsOn').onchange=()=>{ LS.set('imgs',$('#imgsOn').checked?'1':'0'); if(S) renderPanel(); };
+applyPrefs();
+async function loadModels(){
+  const o=$('#ollama');
+  try{
+    const j=await api('/api/models'); const sel=$('#model'); sel.innerHTML='';
+    if(!j.models.length) throw new Error(j.error||'Nenhum modelo instalado. Rode: ollama pull llama3.1:8b');
+    j.models.forEach(m=>sel.append(new Option(m,m)));
+    const saved=LS.get('model',''); if(saved&&j.models.includes(saved)) sel.value=saved;
+    else if(j.models.includes('llama3.1:8b')) sel.value='llama3.1:8b';
+    o.innerHTML=`🟢 Ollama conectado · modelo <b>${esc(model())}</b> <a href="#" id="chgModel">trocar</a>`;
+    $('#chgModel').onclick=e=>{e.preventDefault();$('#setModal').classList.add('on');};
+  }catch(e){ o.innerHTML='🔴 '+esc(e.message)+' — abra o Ollama e recarregue a página.'; }
+}
+$('#model').onchange=()=>{ LS.set('model',model()); loadModels(); };
+
+if(window.speechSynthesis) speechSynthesis.onvoiceschanged=()=>{ if($('#voiceModal').classList.contains('on')) renderVoices(); };
+
+/* ---------- início ---------- */
+async function home(){
+  show('v-home'); S=null; Speech.stop();
+  const box=$('#camps'); box.innerHTML='';
+  let j; try{ j=await api('/api/campaigns'); }catch(e){ toast('⚠ '+e.message,true); return; }
+  const nw=el('div','camp new','+ Nova campanha'); nw.onclick=newCampaign; box.append(nw);
+  j.campaigns.forEach(c=>{
+    const d=el('div','camp'); d.append(el('div','t',c.title), el('div','s',`${c.char}`), el('div','s',`${c.turn} ${c.turn===1?'turno':'turnos'}`+(c.loc?` · 📍 ${c.loc}`:'')), el('div','go','Continuar →'));
+    d.onclick=()=>openCampaign(c.id); box.append(d);
+  });
+}
+$('#homeBtn').onclick=()=>{ if(!busy) home(); }; $('#logo').onclick=()=>{ if(!busy) home(); }; $('#cancelNew').onclick=home;
+async function openCampaign(id){
+  try{ S=(await api('/api/campaign?id='+encodeURIComponent(id))).state; }catch(e){ toast('⚠ '+e.message,true); return; }
+  show('game'); renderAll(true); $('#input').focus();
+}
+
+/* ---------- nova campanha ---------- */
+const attrs={forca:1,agilidade:2,mente:2,carisma:1};
+function renderAttrs(){
+  const box=$('#attrs'); box.innerHTML='';
+  Object.keys(ATTR_N).forEach(k=>{
+    const a=el('div','attr'), n=el('div','n',ATTR_N[k]); n.append(el('small',null,ATTR_D[k]));
+    const m=el('button',null,'−'), v=el('div','v',attrs[k]), p=el('button',null,'+'); m.type=p.type='button';
+    m.onclick=()=>{attrs[k]=Math.max(0,attrs[k]-1);renderAttrs();}; p.onclick=()=>{attrs[k]=Math.min(3,attrs[k]+1);renderAttrs();};
+    a.append(n,m,v,p); box.append(a);
+  });
+  const t=Object.values(attrs).reduce((a,b)=>a+b,0);
+  $('#pts').innerHTML=`Total: <b>${t}</b> pontos · sugestão: 6 (equilibrado) a 8 (herói). Testes usam 2d6 + atributo.`;
+}
+function newCampaign(){ show('v-new'); setStep(1); $('#newErr').textContent=''; renderAttrs(); $('#ctx').focus(); }
+function setStep(n){ $('#step1').style.display=n===1?'':'none'; $('#step2').style.display=n===2?'':'none'; $('#st1').classList.toggle('on',n===1); $('#st2').classList.toggle('on',n===2); }
+$('#back1').onclick=()=>setStep(1);
+function busyLine(id,t){ const b=$(id); b.innerHTML=''; if(t){ b.append(el('div','spin'),el('span',null,t)); } }
+function npcRow(n){
+  const r=el('div','npc-row'), nm=el('input'), ds=el('input'), at=el('select'), rm=el('button','btn sm','✕');
+  nm.value=n.nome||''; nm.placeholder='Nome'; ds.value=n.descricao||''; ds.placeholder='Descrição em uma frase';
+  ['amistoso','neutro','hostil'].forEach(a=>at.append(new Option(a,a))); at.value=n.atitude||'neutro';
+  rm.type='button'; rm.onclick=()=>r.remove(); r.append(nm,ds,at,rm); return r;
+}
+$('#addNpc').onclick=()=>$('#npcRows').append(npcRow({}));
+async function generate(){
+  const name=$('#cname').value.trim(), ctx=$('#ctx').value.trim();
+  if(!name||!ctx){ $('#newErr').textContent='Preencha o cenário e o nome do personagem.'; return; }
+  $('#newErr').textContent=''; busyLine('#newStatus','A IA está criando o mundo… (cerca de um minuto)');
+  $('#gen').disabled=$('#regen').disabled=true;
+  try{
+    draft=(await api('/api/preview',{context:ctx,name,concept:$('#cconcept').value,secret:$('#csecret').value,power:$('#cpower').value,start:$('#cstart').value,model:model()})).draft;
+    $('#d-title').value=draft.title; $('#d-bible').value=draft.bible;
+    $('#d-locn').value=draft.location.name; $('#d-locd').value=draft.location.desc;
+    $('#d-inv').value=draft.inventory.join(', '); $('#d-quest').value=draft.quest; $('#d-open').value=draft.opening;
+    $('#npcRows').innerHTML=''; draft.npcs.forEach(n=>$('#npcRows').append(npcRow(n)));
+    setStep(2);
+  }catch(e){ $('#newErr').textContent='⚠ '+e.message; }
+  busyLine('#newStatus',''); $('#gen').disabled=$('#regen').disabled=false;
+}
+$('#gen').onclick=generate; $('#regen').onclick=generate;
+$('#start').onclick=async()=>{
+  const npcs=$$('#npcRows .npc-row').map(r=>{const [n,d,a]=r.querySelectorAll('input,select'); return {nome:n.value.trim(),descricao:d.value.trim(),atitude:a.value};}).filter(n=>n.nome);
+  const body={model:model(),imgs:imgOn(),context:$('#ctx').value,
+    character:{name:$('#cname').value.trim(),concept:$('#cconcept').value.trim(),attrs:{...attrs},secret:$('#csecret').value.trim(),power:$('#cpower').value.trim()},
+    draft:{title:$('#d-title').value,bible:$('#d-bible').value,location:{name:$('#d-locn').value,desc:$('#d-locd').value},
+      inventory:$('#d-inv').value.split(',').map(s=>s.trim()).filter(Boolean),opening:$('#d-open').value,quest:$('#d-quest').value,npcs}};
+  S={log:[],journal:{},faccoes:{},character:{name:body.character.name,hp:10,hp_max:10,level:1,xp:0,points:0,equip:{},attrs:{...attrs},concept:body.character.concept,power:body.character.power},
+     inventory:body.draft.inventory,gold:10,location:body.draft.location,quests:[],npcs:{},facts:[],bible:body.draft.bible,title:body.draft.title,present:[]};
+  show('game'); renderAll(true); $('#log').innerHTML='';
+  await runStream('/api/start',body,null);
+};
+
+/* ---------- dados 3D (o resultado vem SEMPRE do servidor) ---------- */
+const PIPS={1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],4:[[27,27],[73,27],[27,73],[73,73]],
+  5:[[27,27],[73,27],[50,50],[27,73],[73,73]],6:[[27,25],[73,25],[27,50],[73,50],[27,75],[73,75]]};
+const FACE_POS={1:'',6:'rotateY(180deg)',3:'rotateY(90deg)',4:'rotateY(-90deg)',2:'rotateX(90deg)',5:'rotateX(-90deg)'};
+const FACE_ROT={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function makeDie(size){
+  const d=el('div','die'); d.style.setProperty('--s',size+'px'); const c=el('div','cube');
+  for(let v=1;v<=6;v++){ const f=el('div','face f'+v); f.style.transform=`${FACE_POS[v]} translateZ(${size/2}px)`;
+    PIPS[v].forEach(([x,y])=>{const p=el('i'); p.style.left=x+'%'; p.style.top=y+'%'; f.append(p);}); c.append(f); }
+  d.append(el('div','shadow'),c); return d;
+}
+const finalRot=(v,rz=0,kx=0,ky=0)=>`rotateZ(${rz}deg) rotateX(${FACE_ROT[v][0]+360*kx}deg) rotateY(${FACE_ROT[v][1]+360*ky}deg)`;
+const outcomeKey=o=>o.includes('sucesso')?'sucesso':o.includes('falha')?'falha':'parcial';
+function diceRow(r, animate){
+  const box=el('div','dice'+(r.outcome==='sucesso crítico'?' crit':r.outcome==='falha crítica'?' fumble':''));
+  const pair=el('div','pair'), size=animate?46:32, dice=[makeDie(size),makeDie(size)]; pair.append(...dice);
+  const vals=[...r.d]; if(r.hit){ r.hit.d.forEach(v=>{ const dd=makeDie(size); dd.classList.add('dmg'); dice.push(dd); vals.push(v); }); pair.append(el('span','dsep','⚔'),...dice.slice(2)); }
+  const res=el('div','res'), k=outcomeKey(r.outcome);
+  res.innerHTML=`<b>${r.d[0]} + ${r.d[1]}</b>${r.mod?` + ${r.mod}`:''} <span class="muted">(${esc(r.attr)})</span> = <b>${r.total}</b> <span class="muted">vs ${r.dc}</span>
+    → <b class="${k}">${esc(r.outcome.toUpperCase())}</b>${r.damage?` <span class="falha">−${r.damage} ❤</span>`:''}`
+    +(r.armor?` <span class="muted">(🛡 −${r.armor})</span>`:'')+(r.hit?`<div class="hitline">⚔ <b>${r.hit.dano}</b>${r.hit.arma?` <span class="muted">(arma +${r.hit.arma})</span>`:''} de dano em <b>${esc(r.hit.alvo)}</b> · ${r.hit.hp?`vida ${r.hit.hp}/${r.hit.hp_max}`:'<b class="sucesso">DERROTADO</b>'}</div>`:'')
+    +(!r.hit&&r.alvo_tentado&&k==='falha'?'<div class="hitline muted">o ataque erra</div>':'');
+  if(r.why) res.title='Motivo do teste: '+r.why;
+  box.append(pair,res);
+  const showRes=()=>res.classList.add('on');
+  if(!animate||reduceMotion||LS.get('anim','1')!=='1'){
+    dice.forEach((d,i)=>d.querySelector('.cube').style.transform=finalRot(vals[i],i?8:-6)); showRes(); return {box,done:Promise.resolve()};
+  }
+  const anims=dice.map((d,i)=>{
+    const cube=d.querySelector('.cube'), rz=(Math.random()*30-15)|0, sx=Math.random()<.5?-1:1, sy=Math.random()<.5?-1:1;
+    const end=finalRot(vals[i],rz,sx*(2+(Math.random()*2|0)),sy*(2+(Math.random()*2|0)));
+    const start=`rotateZ(${(Math.random()*360)|0}deg) rotateX(${(Math.random()*90)|0}deg) rotateY(${(Math.random()*90)|0}deg)`;
+    cube.style.transform=end;
+    const late=i>=2?1100:0, dur=1300+(i%2)*180, dx=(i%2?1:-1)*(30+Math.random()*30); // o dado de dano cai depois do teste
+    cube.animate([{transform:start},{transform:end}],{duration:dur,delay:late,fill:'backwards',easing:'cubic-bezier(.15,.6,.25,1)'});
+    return d.animate([
+      {transform:`translate(${dx}px,-150px)`,easing:'cubic-bezier(.55,0,1,.45)'},
+      {transform:`translate(${dx*.25}px,0)`,offset:.45,easing:'cubic-bezier(0,.55,.45,1)'},
+      {transform:`translate(${dx*.1}px,-22px)`,offset:.62,easing:'cubic-bezier(.55,0,1,.45)'},
+      {transform:'translate(0,0)',offset:.78,easing:'cubic-bezier(0,.55,.45,1)'},
+      {transform:'translate(0,-5px)',offset:.88},{transform:'translate(0,0)'}],{duration:dur,delay:late,fill:'backwards'}).finished;
+  });
+  return {box,done:Promise.all(anims).then(showRes,showRes)};
+}
+
+/* ---------- popup grande da rolagem + sons (sintetizados, sem arquivos) ---------- */
+const Sfx={ ctx:null,
+  ac(){ try{ this.ctx=this.ctx||new (window.AudioContext||window.webkitAudioContext)(); if(this.ctx.state==='suspended') this.ctx.resume(); }catch{} return this.ctx; },
+  tone(f,t,dur,type='sine',vol=.18,f2){ const a=this.ac(); if(!a) return; const o=a.createOscillator(), g=a.createGain(), t0=a.currentTime+t;
+    o.type=type; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+.02); g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+    o.connect(g).connect(a.destination); o.start(t0); o.stop(t0+dur+.05); },
+  rattle(){ const a=this.ac(); if(!a) return; for(let i=0;i<9;i++){ const t=i*.11+Math.random()*.05, n=a.createBufferSource(), b=a.createBuffer(1,a.sampleRate*.04,a.sampleRate), d=b.getChannelData(0);
+      for(let k=0;k<d.length;k++) d[k]=(Math.random()*2-1)*Math.pow(1-k/d.length,3); n.buffer=b; const g=a.createGain(), fl=a.createBiquadFilter();
+      fl.type='bandpass'; fl.frequency.value=1800+Math.random()*1500; g.gain.value=.5*(1-i/12); n.connect(fl).connect(g).connect(a.destination); n.start(a.currentTime+t); } },
+  outcome(o){ const T=(f,t,d,ty,v,f2)=>this.tone(f,t,d,ty,v,f2);
+    if(o==='sucesso crítico'){ [523,659,784,1047,1319].forEach((f,i)=>T(f,i*.09,.5,'triangle',.2)); [2093,2637,3136].forEach((f,i)=>T(f,.5+i*.07,.35,'sine',.08)); }
+    else if(o.includes('sucesso')){ [523,659,784].forEach((f,i)=>T(f,i*.1,.45,'triangle',.2)); T(1047,.3,.6,'triangle',.16); }
+    else if(o==='falha crítica'){ [311,294,277].forEach((f,i)=>T(f,i*.32,.34,'sawtooth',.12)); T(262,.96,.9,'sawtooth',.13,180); T(65,0,.6,'sine',.3,40); }
+    else if(o.includes('falha')){ T(392,0,.3,'square',.09); T(330,.3,.3,'square',.09); T(262,.6,.7,'square',.09,220); }
+    else { T(440,0,.25,'triangle',.15); T(494,.22,.45,'triangle',.15); } } };
+function rollPopup(r){
+  if(reduceMotion||LS.get('anim','1')!=='1') return Promise.resolve();
+  const k=outcomeKey(r.outcome), pop=el('div',''), card=el('div','card'); pop.id='rollPop';
+  card.append(el('div','ttl','🎲 Teste de '+(r.attr||'')));
+  const dr=diceRow(r,true), big=el('div','big '+k, r.outcome.toUpperCase()+(r.outcome==='sucesso crítico'?' ✨':r.outcome==='falha crítica'?' 💀':''));
+  dr.box.querySelectorAll('.die').forEach(d=>{ const s=parseFloat(d.style.getPropertyValue('--s'))||46; d.style.setProperty('--s','92px');
+    d.querySelectorAll('.face').forEach(f=>f.style.transform=f.style.transform.replace(/translateZ\([^)]*\)/,'translateZ(46px)')); });
+  card.append(dr.box,big,el('div','hint','clique para continuar')); pop.append(card); document.body.append(pop);
+  Sfx.rattle();
+  return new Promise(res=>{ let closed=false, timer;
+    const close=()=>{ if(closed) return; closed=true; clearTimeout(timer); pop.style.transition='opacity .25s'; pop.style.opacity='0'; setTimeout(()=>{pop.remove(); res();},250); };
+    pop.onclick=close;
+    dr.done.then(()=>{ big.classList.add('on'); pop.classList.add(k==='sucesso'?'good':k==='falha'?'bad':'mid'); if(k==='falha') pop.classList.add('shake');
+      Sfx.outcome(r.outcome); timer=setTimeout(close,2600); }); });
+}
+
+/* ---------- mapa SVG (a IA só descreve; o código desenha) ---------- */
+const GROUND={floresta:['#1f3a1d','grass'],clareira:['#3a5a27','grass'],campo:['#4b6a2e','grass'],vila:['#4a5f2e','grass'],
+  cidade:['#57504a','stone'],estrada:['#47602c','grass'],rio:['#3f5d2c','grass'],lago:['#3f5d2c','grass'],praia:['#cdb57c','sand'],
+  deserto:['#c4a15a','sand'],montanha:['#5b5850','rock'],neve:['#dde5ea','snow'],pantano:['#36472a','mud'],caverna:['#37322d','rock'],
+  masmorra:['#3a3734','tiles'],ruinas:['#52563d','grass'],castelo:['#48443e','tiles'],taverna:['#5a3f26','planks'],
+  casa:['#5d4328','planks'],templo:['#55514a','tiles'],acampamento:['#3e5929','grass']};
+const INDOOR=new Set(['masmorra','castelo','taverna','casa','templo']);
+const W=400,H=280, PX=x=>x*W/100, PY=y=>y*H/100;
+function hash(s){let h=2166136261; for(const c of String(s)) h=Math.imul(h^c.charCodeAt(0),16777619); return h>>>0;}
+function rng(seed){let a=hash(seed); return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const TREE_C=[['#24481f','#356a2c','#4b8a3a'],['#1f4020','#2f5e2b','#447d37'],['#2b4a1f','#3f6a28','#5b8a35'],['#203d2a','#2e5a3a','#41784c']];
+const SHAPE={
+  arvore:(x,y,s,h,g)=>{const c=TREE_C[h%4], r=13*s; const dark=g==='floresta'||g==='clareira';
+    return `<ellipse cx="${x+3*s}" cy="${y+4*s}" rx="${r*1.05}" ry="${r*.8}" fill="#0006"/><circle cx="${x}" cy="${y}" r="${r}" fill="${dark?c[0]:c[1]}" stroke="#102010" stroke-width=".8"/><circle cx="${x-r*.25}" cy="${y-r*.25}" r="${r*.62}" fill="${dark?c[1]:c[2]}"/><circle cx="${x-r*.4}" cy="${y-r*.42}" r="${r*.25}" fill="${c[2]}" opacity=".8"/>`;},
+  arbusto:(x,y,s)=>`<g fill="#3f6b2f" stroke="#223d1c" stroke-width=".7"><circle cx="${x-4*s}" cy="${y}" r="${4*s}"/><circle cx="${x+3*s}" cy="${y-2*s}" r="${4.5*s}"/><circle cx="${x+1*s}" cy="${y+3*s}" r="${3.5*s}"/></g><circle cx="${x+2*s}" cy="${y-3*s}" r="${1.4*s}" fill="#6a9a4a"/>`,
+  rocha:(x,y,s,h)=>`<g transform="translate(${x} ${y}) scale(${s}) rotate(${h%90})"><polygon points="-8,4 -5,-5 3,-7 9,-1 6,6 -3,7" fill="#0005" transform="translate(2 2)"/><polygon points="-8,4 -5,-5 3,-7 9,-1 6,6 -3,7" fill="#85827a" stroke="#3e3c38"/><polygon points="-5,-5 3,-7 4,-1 -3,0" fill="#a19d93"/></g>`,
+  agua:(x,y,s)=>`<ellipse cx="${x}" cy="${y}" rx="${30*s}" ry="${18*s}" fill="#2b5c82" stroke="#6ea3c4" stroke-width="1.5"/><ellipse cx="${x}" cy="${y}" rx="${30*s}" ry="${18*s}" fill="none" stroke="#9bc6dd" stroke-width="3" opacity=".25"/><path d="M${x-14*s} ${y-3} q4 -3 8 0 t8 0 M${x-6*s} ${y+5} q4 -3 8 0 t8 0" stroke="#8cc0dd" fill="none" stroke-width=".8"/>`,
+  rio:(x)=>{const px=x; return `<path d="M${px} -5 C ${px+40} 80, ${px-40} 190, ${px+12} ${H+5}" stroke="#244e6e" stroke-width="26" fill="none"/><path d="M${px} -5 C ${px+40} 80, ${px-40} 190, ${px+12} ${H+5}" stroke="#2f6a92" stroke-width="20" fill="none"/><path d="M${px} -5 C ${px+40} 80, ${px-40} 190, ${px+12} ${H+5}" stroke="#8cc0dd" stroke-width="1" stroke-dasharray="6 11" fill="none" opacity=".7"/>`;},
+  casa:(x,y,s,h)=>{const w=24*s,hh=18*s,rot=((h%5)-2)*4,c=['#8a3f2b','#7a4a2a','#6e5a3e','#8a5a34'][h%4];
+    return `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x-w/2+3}" y="${y-hh/2+4}" width="${w}" height="${hh}" fill="#0006"/><rect x="${x-w/2}" y="${y-hh/2}" width="${w}" height="${hh}" fill="${c}" stroke="#2a140c"/><polygon points="${x-w/2},${y-hh/2} ${x+w/2},${y-hh/2} ${x+w/2-4},${y} ${x-w/2+4},${y}" fill="#ffffff14"/><path d="M${x-w/2+4} ${y} H${x+w/2-4}" stroke="#2a140c" stroke-width="1.6"/><rect x="${x+w/4-2}" y="${y-hh/2-3}" width="4" height="5" fill="#4a4440"/></g>`;},
+  torre:(x,y,s)=>`<circle cx="${x+3}" cy="${y+4}" r="${13*s}" fill="#0006"/><circle cx="${x}" cy="${y}" r="${13*s}" fill="#78746b" stroke="#34322e" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${13*s}" fill="none" stroke="#34322e" stroke-dasharray="3 3" stroke-width="3" opacity=".5"/><circle cx="${x}" cy="${y}" r="${6*s}" fill="#55524b"/>`,
+  muralha:(x,y,s)=>`<rect x="${x-40*s}" y="${y-5}" width="${80*s}" height="10" fill="#6e6a62" stroke="#34322e"/><path d="M${x-40*s} ${y} H${x+40*s}" stroke="#34322e" stroke-dasharray="5 5" stroke-width="10" opacity=".3"/>`,
+  porta:(x,y)=>`<rect x="${x-10}" y="${y-4}" width="20" height="8" rx="1" fill="#6b4421" stroke="#2c1a0b"/><circle cx="${x+6}" cy="${y}" r="1.2" fill="#e0ad55"/>`,
+  ponte:(x,y,s)=>`<rect x="${x-22*s+2}" y="${y-7+3}" width="${44*s}" height="14" fill="#0005"/><rect x="${x-22*s}" y="${y-7}" width="${44*s}" height="14" fill="#7a5530" stroke="#3a240f"/>`+[...Array(7)].map((_,i)=>`<path d="M${x-22*s+i*44*s/7+3} ${y-7}v14" stroke="#3a240f" stroke-width=".7"/>`).join(''),
+  fogueira:(x,y)=>`<circle cx="${x}" cy="${y}" r="26" fill="url(#glow)"/><circle cx="${x}" cy="${y}" r="7" fill="#5a3b20" stroke="#2c1a0b"/><circle cx="${x}" cy="${y}" r="4.5" fill="#ff8a2a"/><circle cx="${x}" cy="${y}" r="2" fill="#ffe08a"/>`,
+  lareira:(x,y)=>`<circle cx="${x}" cy="${y}" r="22" fill="url(#glow)"/><rect x="${x-10}" y="${y-7}" width="20" height="14" fill="#3d3a36" stroke="#1c1a18"/><rect x="${x-6}" y="${y-3}" width="12" height="6" fill="#ff8a2a"/>`,
+  tenda:(x,y,s)=>`<polygon points="${x+2},${y-12*s+3} ${x+12*s+2},${y+3} ${x+2},${y+12*s+3} ${x-12*s+2},${y+3}" fill="#0005"/><polygon points="${x},${y-12*s} ${x+12*s},${y} ${x},${y+12*s} ${x-12*s},${y}" fill="#b0905c" stroke="#4a3a20"/><polygon points="${x},${y-12*s} ${x+12*s},${y} ${x},${y}" fill="#ffffff18"/><path d="M${x} ${y-12*s}V${y+12*s}M${x-12*s} ${y}H${x+12*s}" stroke="#6e5935" stroke-width=".8"/>`,
+  poco:(x,y)=>`<circle cx="${x+2}" cy="${y+3}" r="10" fill="#0006"/><circle cx="${x}" cy="${y}" r="10" fill="#8a867c" stroke="#3e3c38" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5.5" fill="#1d3a52"/><path d="M${x-12} ${y-11}H${x+12}" stroke="#5a3b20" stroke-width="2.5"/>`,
+  mesa:(x,y,s)=>`<rect x="${x-12*s+2}" y="${y-7*s+3}" width="${24*s}" height="${14*s}" rx="2" fill="#0005"/><rect x="${x-12*s}" y="${y-7*s}" width="${24*s}" height="${14*s}" rx="2" fill="#8b5e34" stroke="#3a240f"/><circle cx="${x-15*s}" cy="${y}" r="3" fill="#6b4421"/><circle cx="${x+15*s}" cy="${y}" r="3" fill="#6b4421"/>`,
+  balcao:(x,y)=>`<rect x="${x-60}" y="${y-6}" width="120" height="13" fill="#0005" transform="translate(2 3)"/><rect x="${x-60}" y="${y-6}" width="120" height="13" fill="#7a4f2a" stroke="#3a240f"/><path d="M${x-60} ${y}H${x+60}" stroke="#a06a3a" stroke-width=".8"/>`,
+  bau:(x,y)=>`<rect x="${x-8}" y="${y-6}" width="16" height="12" rx="1.5" fill="#7a4a1f" stroke="#2c1a0b"/><path d="M${x-8} ${y-1}H${x+8}" stroke="#e0ad55" stroke-width="1.4"/>`,
+  cama:(x,y)=>`<rect x="${x-8}" y="${y-13}" width="16" height="26" rx="2" fill="#7a5a8a" stroke="#2c1a0b"/><rect x="${x-6}" y="${y-11}" width="12" height="6" rx="1.5" fill="#e8dfd0"/>`,
+  barril:(x,y)=>`<circle cx="${x}" cy="${y}" r="6" fill="#8a5a2a" stroke="#2c1a0b"/><circle cx="${x}" cy="${y}" r="3.2" fill="none" stroke="#2c1a0b" stroke-width=".7"/>`,
+  altar:(x,y)=>`<circle cx="${x}" cy="${y}" r="26" fill="url(#holy)"/><rect x="${x-16}" y="${y-8}" width="32" height="16" fill="#cfc8b8" stroke="#5c574d"/>`,
+  estatua:(x,y)=>`<rect x="${x-9}" y="${y-9}" width="18" height="18" fill="#8a867c" stroke="#3e3c38"/><circle cx="${x}" cy="${y}" r="5" fill="#bdb8ac" stroke="#3e3c38"/>`,
+  coluna:(x,y)=>`<circle cx="${x+2}" cy="${y+3}" r="7" fill="#0005"/><circle cx="${x}" cy="${y}" r="7" fill="#a8a296" stroke="#4a463f" stroke-width="1.5"/><circle cx="${x-2}" cy="${y-2}" r="2.5" fill="#c4beb2"/>`,
+  carroca:(x,y)=>`<rect x="${x-13}" y="${y-7}" width="26" height="14" fill="#8b5e34" stroke="#3a240f"/><rect x="${x-9}" y="${y-10}" width="4" height="20" fill="#2c1a0b"/><rect x="${x+5}" y="${y-10}" width="4" height="20" fill="#2c1a0b"/>`,
+  cristal:(x,y)=>`<circle cx="${x}" cy="${y}" r="16" fill="url(#holy)" opacity=".8"/><polygon points="${x},${y-10} ${x+6},${y} ${x},${y+10} ${x-6},${y}" fill="#7fd6e8" stroke="#2a7a8a"/>`,
+  escada:(x,y)=>`<rect x="${x-9}" y="${y-12}" width="18" height="24" fill="#5a5650" stroke="#2c2a26"/><path d="M${x-9} ${y-6}h18M${x-9} ${y}h18M${x-9} ${y+6}h18" stroke="#2c2a26"/>`,
+  cerca:(x,y)=>`<path d="M${x-36} ${y}H${x+36}" stroke="#7a5530" stroke-width="2"/><path d="M${x-36} ${y}H${x+36}" stroke="#4a3018" stroke-width="6" stroke-dasharray="2 9"/>`,
+  barco:(x,y)=>`<path d="M${x-16} ${y} Q${x} ${y-10} ${x+16} ${y} Q${x} ${y+10} ${x-16} ${y}Z" fill="#7a5530" stroke="#3a240f"/><path d="M${x-9} ${y}H${x+9}" stroke="#3a240f"/>`,
+  marco:(x,y)=>`<polygon points="${x},${y-7} ${x+7},${y} ${x},${y+7} ${x-7},${y}" fill="#e0ad55" stroke="#4a3a20"/>`,
+};
+const ATT_COLOR={amistoso:'#86b872',neutro:'#d2bd84',hostil:'#d9634f'};
+function sceneSVG(sc, big){
+  const [col,pat]=GROUND[sc.tipo]||GROUND.campo, indoor=INDOOR.has(sc.tipo), out=[], R=rng(S.location.name);
+  const lbl=(x,y,t,size,color)=>t?`<text x="${x}" y="${y}" font-size="${size||9}" text-anchor="middle" fill="${color||'#f6eedc'}" stroke="#000d" stroke-width="2.8" stroke-linejoin="round" paint-order="stroke" font-family="system-ui,sans-serif" font-weight="600">${esc(t)}</text>`:'';
+  out.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa: ${esc(S.location.name)}"><defs>
+   <pattern id="p-grass" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M3 5l1-3M11 13l1-3M8 9l.6-2" stroke="#ffffff16"/></pattern>
+   <pattern id="p-sand" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".7" fill="#0002"/><circle cx="7" cy="8" r=".6" fill="#fff3"/></pattern>
+   <pattern id="p-rock" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M2 8l6 3 4-2M17 22l5-4 5 2" stroke="#0003" fill="none"/></pattern>
+   <pattern id="p-tiles" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="none" stroke="#0003"/><rect x="1" y="1" width="20" height="20" fill="none" stroke="#ffffff08"/></pattern>
+   <pattern id="p-planks" width="48" height="11" patternUnits="userSpaceOnUse"><path d="M0 10.5H48M26 0V11" stroke="#0003"/><path d="M0 .5H48" stroke="#ffffff0a"/></pattern>
+   <pattern id="p-stone" width="20" height="12" patternUnits="userSpaceOnUse"><path d="M0 11.5H20M10 0V12" stroke="#0002"/></pattern>
+   <pattern id="p-snow" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r=".8" fill="#9ab"/></pattern>
+   <pattern id="p-mud" width="34" height="34" patternUnits="userSpaceOnUse"><ellipse cx="10" cy="12" rx="7" ry="3" fill="#2a4a3a88"/></pattern>
+   <radialGradient id="glow"><stop offset="0" stop-color="#ffb04a" stop-opacity=".6"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient>
+   <radialGradient id="holy"><stop offset="0" stop-color="#bfefff" stop-opacity=".55"/><stop offset="1" stop-color="#bfefff" stop-opacity="0"/></radialGradient>
+   <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+   <radialGradient id="youlight" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+  </defs><rect width="${W}" height="${H}" fill="${col}"/>`);
+  // manchas do terreno (variação natural)
+  if(!indoor) for(let i=0;i<14;i++) out.push(`<ellipse cx="${R()*W}" cy="${R()*H}" rx="${30+R()*60}" ry="${20+R()*40}" fill="${R()<.5?'#000':'#fff'}" opacity="${.04+R()*.05}"/>`);
+  out.push(`<rect width="${W}" height="${H}" fill="url(#p-${pat})"/>`);
+  if(sc.tipo==='clareira') out.push(`<ellipse cx="${W/2}" cy="${H*.52}" rx="${W*.3}" ry="${H*.3}" fill="#9ccf6a" opacity=".12"/>`);
+  if(sc.tipo==='praia') out.push(`<path d="M-5 0 H${W+5} V48 C 300 66, 120 40, -5 60Z" fill="#2b5c82"/><path d="M-5 60 C 120 40, 300 66, ${W+5} 48" stroke="#e8f2f6" stroke-width="2.5" fill="none" opacity=".7"/>`);
+  if(sc.tipo==='caverna') out.push(`<rect width="${W}" height="${H}" fill="none" stroke="#1b1815" stroke-width="30" rx="60"/>`);
+  if(sc.tipo==='montanha') out.push(`<path d="M0 40 L50 8 L100 34 L170 0 L230 30 L300 6 L400 40 V0 H0Z" fill="#46433d"/>`);
+  // caminhos até as saídas (tracejado de terra com borda)
+  const C={x:PX(50),y:PY(58)}, EDGE={norte:[W/2,-4],sul:[W/2,H+4],leste:[W+4,H/2],oeste:[-4,H/2]};
+  const roads=[]; (sc.saidas||[]).forEach(s=>{ const [ex,ey]=EDGE[s.lado]; roads.push(`M${C.x} ${C.y} Q ${(C.x+ex)/2+16} ${(C.y+ey)/2-10} ${ex} ${ey}`); });
+  if(!roads.length&&(sc.tipo==='vila'||sc.tipo==='estrada')) roads.push(`M-4 ${PY(55)} C ${W*.3} ${PY(45)}, ${W*.65} ${PY(62)}, ${W+4} ${PY(50)}`);
+  if(!indoor) roads.forEach(d=>out.push(`<path d="${d}" stroke="#5e4a30" stroke-width="15" fill="none" opacity=".55" stroke-linecap="round"/><path d="${d}" stroke="#a48a60" stroke-width="10" fill="none" opacity=".75" stroke-linecap="round"/>`));
+  // elementos de cima para baixo
+  [...sc.elementos].sort((a,b)=>(a.tipo==='rio'?-1:0)-(b.tipo==='rio'?-1:0)||a.y-b.y).forEach(e=>{
+    const f=SHAPE[e.tipo]||SHAPE.marco, x=PX(e.x), y=PY(e.y); out.push(f(x,y,e.s||1,hash(e.tipo+e.x+e.y)%97,sc.tipo));
+  });
+  if(indoor) out.push(`<rect x="4" y="4" width="${W-8}" height="${H-8}" fill="none" stroke="#24170d" stroke-width="9"/><rect x="9" y="9" width="${W-18}" height="${H-18}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>`);
+  // luz e clima
+  const pj=sc.jogador||{x:50,y:58}, jx=PX(pj.x), jy=PY(pj.y);
+  if(sc.luz==='noite') out.push(`<rect width="${W}" height="${H}" fill="#08102c" opacity=".5"/><circle cx="${jx}" cy="${jy}" r="70" fill="url(#youlight)"/>`);
+  if(sc.luz==='crepusculo') out.push(`<rect width="${W}" height="${H}" fill="#ff7a30" opacity=".13"/>`);
+  if(sc.clima==='neblina') out.push(`<rect width="${W}" height="${H}" fill="#cfd6da" opacity=".22"/>`);
+  if(sc.clima==='chuva'||sc.clima==='tempestade'){ let p=''; const r2=rng('chuva'); for(let i=0;i<90;i++){const x=r2()*W*1.1,y=r2()*H; p+=`M${x} ${y}l-3 9`;} out.push(`<rect width="${W}" height="${H}" fill="#1a2a3a" opacity=".22"/><path class="rain" d="${p}" stroke="#bcd" stroke-width=".8" opacity=".45"/>`); }
+  if(sc.clima==='neve'){ let p=''; const r2=rng('neve'); for(let i=0;i<70;i++) p+=`<circle cx="${r2()*W}" cy="${r2()*H}" r="${.8+r2()*1.2}" fill="#fff" opacity=".7"/>`; out.push(p); }
+  out.push(`<rect width="${W}" height="${H}" fill="url(#vig)"/>`);
+  // rótulos dos marcos
+  sc.elementos.forEach(e=>{ if(e.rotulo) out.push(lbl(PX(e.x),PY(e.y)+(e.tipo==='rio'?0:20),e.rotulo,9.5)); });
+  // saídas
+  (sc.saidas||[]).forEach(s=>{
+    const A={norte:[W/2,10,0],sul:[W/2,H-10,180],leste:[W-10,H/2,90],oeste:[10,H/2,270]}[s.lado];
+    out.push(`<polygon points="0,-7 7,5 -7,5" transform="translate(${A[0]} ${A[1]}) rotate(${A[2]})" fill="#e0ad55" stroke="#000a"/>`);
+    const tx=s.lado==='leste'?W-18:s.lado==='oeste'?18:A[0], ty=s.lado==='norte'?28:s.lado==='sul'?H-20:A[1]+20;
+    out.push(lbl(tx,ty,'→ '+(s.rotulo||s.lado),9,'#ffd98a').replace('text-anchor="middle"',`text-anchor="${s.lado==='leste'?'end':s.lado==='oeste'?'start':'middle'}"`));
+  });
+  // NPCs presentes: em arco à frente do jogador
+  (S.present||[]).forEach((name,i,arr)=>{
+    const a=-Math.PI/2+(i-(arr.length-1)/2)*0.85, x=jx+Math.cos(a)*44, y=jy+Math.sin(a)*34;
+    const d=(S.npcs||{})[name]||{}, c=ATT_COLOR[d.attitude]||ATT_COLOR.neutro;
+    out.push(`<circle cx="${x+1.5}" cy="${y+2}" r="8.5" fill="#0007"/><circle cx="${x}" cy="${y}" r="8.5" fill="${c}" stroke="#1a1208" stroke-width="1.6"/><text x="${x}" y="${y+3.3}" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1a1208" font-family="system-ui,sans-serif">${esc(name.trim()[0]||'?')}</text>`);
+    out.push(lbl(x,y+19,name.split(/[ ,]/)[0],9));
+  });
+  // jogador
+  out.push(`<circle class="youpulse" cx="${jx}" cy="${jy}" r="9" fill="none" stroke="#e0ad55" stroke-width="2"/><circle cx="${jx+1.5}" cy="${jy+2}" r="9" fill="#0007"/><circle cx="${jx}" cy="${jy}" r="9" fill="#e0ad55" stroke="#1a1208" stroke-width="2"/><path transform="translate(${jx} ${jy}) scale(1.25)" d="M0 -4l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#1a1208"/>`);
+  out.push(lbl(jx,jy+21,'Você',9.5,'#ffd98a'));
+  out.push(`<g transform="translate(${W-20} 20)" opacity=".9"><circle r="11" fill="#0008" stroke="#e0ad5566"/><path d="M0 -8 L3.5 0 L0 8 L-3.5 0Z" fill="#e0ad55"/><path d="M0 0 L3.5 0 L0 8Z" fill="#8a6a35"/><text y="-13" font-size="7" text-anchor="middle" fill="#e0ad55" font-family="system-ui">N</text></g>`);
+  if(big) out.push(lbl(12,H-12,S.location.name,12).replace('text-anchor="middle"','text-anchor="start"'));
+  out.push('</svg>'); return out.join('');
+}
+const sceneTry={};
+async function ensureScene(regen){
+  if(!S||!S.id||busy) return; const key=S.id+'|'+S.location.name;
+  if(sceneTry[key]==='busy'||(!regen&&sceneTry[key])) return;
+  sceneTry[key]='busy'; renderMapPane();
+  try{ const j=await api('/api/scene',{id:S.id,model:model(),regen:!!regen}); sceneTry[key]='ok';
+       if(S&&S.id+'|'+S.location.name===key){ S.scene=j.scene; if(!busy) renderMapPane(); } }
+  catch(e){ sceneTry[key]='erro'; if(S&&!busy) renderMapPane(); }
+}
+
+/* ---------- painel ---------- */
+let curTab=LS.get('tab','map');
+$$('.tab').forEach(t=>t.onclick=()=>{ curTab=t.dataset.tab; LS.set('tab',curTab); renderTabs(); });
+function renderTabs(){ $$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===curTab)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+curTab)); }
+function sec(title,...nodes){ const s=el('div','sec'); s.append(el('h4',null,title),...nodes); return s; }
+function list(items,empty){ const u=el('ul','list'); if(!items.length) u.append(el('li','empty',empty)); items.forEach(i=>u.append(i)); return u; }
+function prefill(text,send){ const i=$('#input'); i.value=text; autoGrow(); i.focus(); i.setSelectionRange(text.length,text.length); if(send) sendAction(); document.body.classList.remove('panel-open'); }
+function renderMapPane(){
+  const p=$('#p-map'); p.innerHTML=''; if(!S) return;
+  const top=el('div','sec'); top.append(el('div','locname','📍 '+S.location.name)); if(S.location.desc) top.append(el('div','locdesc',S.location.desc));
+  const key=S.id+'|'+S.location.name, box=el('div','map');
+  if(S.scene){ box.innerHTML=sceneSVG(S.scene); box.title='Clique para ampliar';
+    box.onclick=()=>{ $('#mapBig').innerHTML=sceneSVG(S.scene,true); $('#mapModal').classList.add('on'); };
+    if(sceneTry[key]==='busy'||(S.scene.provisorio&&S.id&&!sceneTry[key])){ const b=el('div','badge'); b.append(el('div','spin'),el('span',null,'a IA está detalhando o mapa…')); box.append(b); }
+    else if(sceneTry[key]==='erro'&&S.scene.provisorio){ box.append(el('div','badge','mapa automático (a IA não respondeu)')); }
+  }
+  top.append(box);
+  const lg=el('div','legend'); lg.innerHTML='<span><i style="background:#e0ad55"></i>Você</span><span><i style="background:#86b872"></i>amistoso</span><span><i style="background:#d2bd84"></i>neutro</span><span><i style="background:#d9634f"></i>hostil</span>';
+  const rb=el('button','btn sm ghost','↻ Redesenhar'); rb.style.marginLeft='auto'; rb.disabled=busy||!S.id||sceneTry[key]==='busy'; rb.onclick=()=>ensureScene(true); lg.append(rb);
+  top.append(lg);
+  if(S.id) loadImgs();
+  p.append(top);
+  const sc=S.scene||{}, go=el('div','pills');
+  (sc.saidas||[]).forEach(s=>{ const b=el('button','pill'); b.innerHTML=`🚶 ${esc(s.rotulo||s.lado)} <small>${s.lado}</small>`; b.onclick=()=>prefill(`Sigo para o ${s.lado}, em direção a ${s.rotulo||'lá'}.`); go.append(b); });
+  (sc.marcos||[]).forEach(m=>{ const b=el('button','pill'); b.innerHTML=`📌 ${esc(m)}`; b.onclick=()=>prefill(`Vou até ${m.toLowerCase()} `); go.append(b); });
+  if(go.childNodes.length) p.append(sec('Para onde ir',go));
+  const foes=Object.entries(S.inimigos||{}).filter(([n,f])=>!f.derrotado);
+  if(foes.length){ const box=el('div'); foes.forEach(([n,f])=>{ const r=el('div','foe'); r.innerHTML=`<div class="row"><span>⚔ ${esc(n)} <small class="muted">${esc(f.ameaca||'')}</small></span><span>${f.hp}/${f.hp_max}</span></div><div class="b"><i style="width:${100*f.hp/f.hp_max}%"></i></div>`; r.style.cursor='pointer'; r.onclick=()=>prefill(`Ataco ${n} `); box.append(r); }); p.append(sec('Combate',box)); }
+  const pres=(S.present||[]); if(pres.length){ const pp=el('div','pills'); pres.forEach(n=>{ const b=el('button','pill'); const d=(S.npcs||{})[n]||{}; b.innerHTML=`💬 ${esc(n)} <small>${esc(d.attitude||'')}</small>`; b.onclick=()=>prefill(`Falo com ${n}: "`); pp.append(b); }); p.append(sec('Aqui com você',pp)); }
+  if(S.scene&&S.scene.provisorio&&S.id) setTimeout(()=>ensureScene(false),0);
+}
+function renderCharPane(){
+  const p=$('#p-char'); p.innerHTML=''; if(!S) return; const c=S.character;
+  const pim=imgFor('retrato',c.name); let av;
+  if(pim){ av=el('img','portrait'); av.src=pim.url; av.onclick=()=>zoomImg(pim.url); } else av=el('div','avatar',(c.name||'?')[0].toUpperCase());
+  const who=el('div','who'), t=el('div'); t.append(el('div','n',c.name),el('div','c',c.concept||''));
+  who.append(av,t); p.append(who);
+  const hp=el('div','hpbig'); hp.innerHTML=`<div class="row"><span>❤ Vida</span><span>${c.hp} / ${c.hp_max}</span></div><div class="b"><i style="width:${100*c.hp/c.hp_max}%"></i></div>`; p.append(hp);
+  const lv=c.level||1, need=10*lv, lvl=el('div','lvl'); lvl.title='XP: testes bem-sucedidos, inimigos derrotados e missões concluídas';
+  lvl.innerHTML=`<b class="nv">Nível ${lv}</b><span>XP ${c.xp||0}/${need}</span><span class="b"><i style="width:${Math.min(100,100*(c.xp||0)/need)}%"></i></span>`; p.append(lvl);
+  if((c.points||0)>0){ const pb=el('button','btn pri sm ptsbtn',`⭐ Distribuir ${c.points} ponto${c.points>1?'s':''} de atributo`); pb.onclick=openLevel; p.append(pb); }
+  const st=el('div','stats'); Object.entries(c.attrs).forEach(([k,v])=>{ const s=el('div','stat'); s.title=ATTR_D[k]; s.innerHTML=`<b>+${v}</b><span>${ATTR_N[k]}</span>`; st.append(s); }); p.append(st);
+  const eqb=el('div','eq'), eqd=c.equip||{};
+  [['arma','⚔ Arma','soma no dano dos seus golpes'],['armadura','🛡 Proteção','reduz o dano físico que você recebe']].forEach(([slot,lbl,help])=>{
+    const sel=el('select'); sel.append(new Option('(nada)','')); const other=(eqd[slot==='arma'?'armadura':'arma']||{}).nome;
+    S.inventory.filter(i=>i!==other).forEach(i=>sel.append(new Option(i,i))); sel.value=(eqd[slot]||{}).nome||''; sel.disabled=busy||!S.id;
+    sel.onchange=async()=>{ try{ S=(await api('/api/equip',{id:S.id,slot,item:sel.value})).state; renderPanel(); toast(sel.value?`${lbl.split(' ')[0]} ${sel.value} equipado`:'Desequipado'); }catch(e){ toast('⚠ '+e.message,true); renderPanel(); } };
+    const g=eqd[slot]; eqb.append(el('span',null,lbl),sel,el('small',null,g?(slot==='arma'?`+${g.bonus} de dano`:`−${g.bonus} de dano recebido`)+' · '+help:help)); });
+  p.append(sec('Equipamento',eqb));
+  const s2=el('div','sec'); s2.style.marginTop='16px'; s2.append(el('h4',null,'🪙 Ouro: '+S.gold)); p.append(s2);
+  if(c.power){ const b=el('li','click'); b.innerHTML=`✨ ${esc(c.power)}<span class="d">Clique para usar (teste de Mente, com risco de esgotamento)</span>`; b.onclick=()=>prefill('Uso meu poder para '); p.append(sec('Poder especial',list([b],''))); }
+  p.append(sec('Inventário',list(S.inventory.map(i=>{ const li=el('li','click'); li.innerHTML=`🎒 ${esc(i)}`; li.title='Clique para usar'; li.onclick=()=>prefill(`Uso ${i} para `); return li; }),'vazio')));
+  if(S.secret){ const d=el('details'); d.append(el('summary',null,'🔒 Passado secreto (só você vê)'),el('div',null,S.secret)); p.append(d); }
+}
+function renderWorldPane(){
+  const p=$('#p-world'); p.innerHTML=''; if(!S) return;
+  const qs=el('div'), QI={ativa:'🎯',concluida:'✅',falhou:'❌'};
+  const order=(S.quests||[]).map((q,i)=>[q,i]).sort((a,b)=>(a[0].status!=='ativa')-(b[0].status!=='ativa'));
+  if(!order.length) qs.append(list([],'nenhuma missão ainda — explore!'));
+  order.forEach(([q,i])=>{ const st=q.status||(q.done?'concluida':'ativa'), d=el('div','q '+st), qb=el('span','qb');
+    const setQ=async(body)=>{ try{ const j=await api('/api/quest',{id:S.id,idx:i,...body}); S=j.state; renderPanel(); (j.changes||[]).forEach(c=>toast(c)); if((S.character.points||0)>0&&(j.changes||[]).some(c=>c.startsWith('⭐'))) openLevel(); }catch(e){ toast('⚠ '+e.message,true); } };
+    if(st==='ativa'){ const ok=el('button','btn sm','✓'), no=el('button','btn sm','✗'); ok.title='Marcar como concluída (+10 XP)'; no.title='Marcar como falhou'; ok.onclick=()=>setQ({status:'concluida'}); no.onclick=()=>setQ({status:'falhou'}); qb.append(ok,no); }
+    else { const re=el('button','btn sm ghost','↺'); re.title='Reabrir'; re.onclick=()=>setQ({status:'ativa'}); qb.append(re); }
+    d.append(qb,document.createTextNode(QI[st]+' '+q.text));
+    (q.steps||[]).forEach((s,k)=>{ const e=el('span','st'+(s.done?' done':''),(s.done?'☑ ':'☐ ')+s.text); e.title='Clique para marcar/desmarcar'; e.onclick=()=>setQ({status:st,step:k}); d.append(e); });
+    qs.append(d); });
+  p.append(sec('Missões',qs));
+  const fac=Object.entries(S.faccoes||{});
+  if(fac.length){ const fb=el('div'); fac.sort((a,b)=>b[1].rep-a[1].rep).forEach(([n,f])=>{ const v=f.rep||0, d=el('div','fac'), lbl=v<=-60?'odiado':v<=-20?'hostil':v<20?'neutro':v<60?'amigo':'aliado', col=v<0?'var(--bad)':'var(--ok)';
+      d.innerHTML=`<div class="row"><span>🏛 <b>${esc(n)}</b></span><span style="color:${col}">${lbl} (${v>0?'+':''}${v})</span></div><div class="bar"><i style="background:${col};${v<0?`right:50%;width:${-v/2}%`:`left:50%;width:${v/2}%`}"></i></div>`+(f.desc?`<span class="d muted" style="font-size:12px">${esc(f.desc)}</span>`:'');
+      fb.append(d); }); p.append(sec('Facções e reputação',fb)); }
+  const met=Object.entries(S.npcs||{}).filter(([n,d])=>d.met!==false);
+  p.append(sec('Pessoas que você conheceu',list(met.map(([n,d])=>{ const li=el('li','click'); const c=ATT_COLOR[d.attitude]||ATT_COLOR.neutro;
+    const im=imgFor('retrato',n);
+    li.innerHTML=(im?`<img class="npcpic" src="${esc(im.url)}">`:'')+`<span class="att" style="color:${c};border-color:${c}">${esc(d.attitude||'')}</span><b>${esc(n)}</b><span class="d">${esc(d.desc||'')}${d.location?' · 📍 '+esc(d.location):''}</span>`;
+    li.onclick=()=>prefill(`Falo com ${n}: "`);
+    if(im) li.querySelector('img').onclick=e=>{ e.stopPropagation(); zoomImg(im.url); };
+    return li; }),'ninguém ainda')));
+  p.append(sec('Fatos importantes',list((S.facts||[]).slice(-10).reverse().map(f=>el('li',null,'📜 '+f)),'nenhum ainda')));
+  const pl=Object.keys(S.places||{}); if(pl.length){ const pp=el('div','pills'); pl.forEach(n=>pp.append(el('span','pill',n))); p.append(sec('Lugares visitados',pp)); }
+  if(S.summary){ const d=el('details'); d.append(el('summary',null,'📖 Resumo da história'),el('div',null,S.summary)); p.append(d); }
+  if(S.bible){ const d=el('details'); d.append(el('summary',null,'📘 Bíblia do mundo (regras)'),el('div',null,S.bible)); p.append(d); }
+}
+function renderDiaryPane(){
+  const p=$('#p-diary'); p.innerHTML=''; if(!S) return; const j=S.journal||{};
+  p.append(el('div','hint','A cada ~6 turnos (ou quando você muda de lugar) a IA escreve um capítulo e atualiza estas listas. Elas são lembradas pelo Mestre.'));
+  const L=(arr,ic,empty)=>list((arr||[]).map(x=>el('li',null,ic+' '+x)),empty);
+  p.append(sec('🤝 Relações',list((j.relacoes||[]).map(r=>{ const li=el('li'); li.innerHTML=`<b>${esc(r.nome)}</b><span class="d">${esc(r.relacao)}</span>`; return li; }),'ninguém ainda')));
+  p.append(sec('🤞 Promessas e dívidas',L(j.promessas,'•','nenhuma')));
+  p.append(sec('🔍 Pistas e segredos em aberto',L(j.pistas,'•','nenhuma')));
+  const caps=(j.capitulos||[]).slice().reverse(), cb=el('div');
+  if(!caps.length) cb.append(el('div','hint','O primeiro capítulo aparece depois de alguns turnos.'));
+  caps.forEach(c=>{ const d=el('div','chap'); d.append(el('b',null,`${c.n}. ${c.titulo}`),el('small',null,(c.local?'📍 '+c.local+' · ':'')+`turnos ${c.de+1}–${c.ate}`),el('div',null,c.texto)); cb.append(d); });
+  p.append(sec('📖 Capítulos',cb));
+}
+function openLevel(){
+  if(!S||!(S.character.points>0)) return; const c=S.character, box=$('#lvlChoice'); box.innerHTML='';
+  $('#lvlInfo').textContent=`Nível ${c.level}. Você tem ${c.points} ponto${c.points>1?'s':''} para distribuir. Escolha um atributo (máximo 5).`;
+  Object.keys(ATTR_N).forEach(k=>{ const b=el('button','btn'); b.disabled=(c.attrs[k]||0)>=5; b.innerHTML=`<b>${ATTR_N[k]} +${c.attrs[k]} → +${(c.attrs[k]||0)+1}</b><span class="muted" style="font-size:12.5px">${ATTR_D[k]}</span>`;
+    b.onclick=async()=>{ try{ S=(await api('/api/levelup',{id:S.id,attr:k})).state; renderPanel(); toast(`⭐ ${ATTR_N[k]} agora +${S.character.attrs[k]}`); if(S.character.points>0) openLevel(); else $('#lvlModal').classList.remove('on'); }catch(e){ toast('⚠ '+e.message,true); } };
+    box.append(b); });
+  $('#lvlModal').classList.add('on');
+}
+function renderHeader(){
+  if(!S||!S.character) return; const c=S.character;
+  $('#campTitle').textContent=S.title||''; $('#hpTxt').textContent=`${c.hp}/${c.hp_max}`; $('#lvTxt').textContent='Nv '+(c.level||1); $('#hpBar').style.width=(100*c.hp/c.hp_max)+'%';
+  $('#over').style.display=S.over?'block':'none';
+  $('#bUndo').disabled=$('#bRedo').disabled=!S.can_undo||busy; $('#bEdit').disabled=busy||!S.id;
+}
+function renderPanel(){ renderMapPane(); renderCharPane(); renderWorldPane(); renderDiaryPane(); renderTabs(); renderHeader(); renderQuick(); }
+function renderAll(scrollEnd){ renderLog(); renderPanel(); if(scrollEnd) $('#log').scrollTop=$('#log').scrollHeight; }
+
+/* ---------- história ---------- */
+function chgBox(list){ const d=el('div','chg'); (list||[]).forEach(c=>d.append(el('span',null,c))); return d; }
+function gmNode(text){ const g=el('div','gm');
+  text.split('\n').forEach((line,i)=>{ if(i) g.append('\n'); const m=line.match(/^(\s*[—–-]?\s*)\**([A-ZÀ-Ý][\wÀ-ú'-]*(?:,?\s+(?:d[aeo]s?|[aeo]|[A-ZÀ-Ý][\wÀ-ú'-]*)){0,4})\**(\s*:\s*)([“"«].*)$/);
+    if(m){ g.append(m[1]); g.append(el('span','spk',m[2]+':')); g.append(' '+m[4]); } else g.append(line); });
+  return g; }
+function actBubble(a){ const d=el('div','act'); d.append(el('div',null,a)); return d; }
+function renderLog(){
+  const log=$('#log'); log.innerHTML='';
+  (S.log||[]).forEach((t,i)=>{
+    const d=el('div','turn'+(i===0?' first':'')); d.style.animation='none';
+    if(!t.action.startsWith('(início')) d.append(actBubble(t.action));
+    if(t.roll) d.append(diceRow(t.roll,false).box);
+    if(speechMode()!=='off'){ const rb=el('button','btn sm ghost replay','🔊'); rb.title='Ouvir de novo'; rb.onclick=()=>Speech.playText(t.gm); d.append(rb); }
+    d.append(gmNode(t.gm)); d.append(...imgNodes(i,t)); if(t.changes&&t.changes.length) d.append(chgBox(t.changes));
+    log.append(d);
+  });
+  if(!(S.log||[]).length) log.append(el('div','muted','A aventura vai começar…'));
+}
+const STEPS=['Avaliando a ação…','O Mestre está narrando…','Atualizando o mundo…','Guardando memória…'];
+function setBusy(b){ busy=b; $('#send').disabled=b; $('#mic').disabled=b; $$('#quick .chip').forEach(c=>c.disabled=b); renderHeader();
+  $('#input').placeholder=b?'Aguarde o Mestre… (você já pode ir escrevendo)':'O que você faz?'; }
+async function runStream(path, body, action){
+  setBusy(true); Speech.stop();
+  const log=$('#log'); if(log.firstChild&&log.firstChild.classList&&log.firstChild.classList.contains('muted')) log.innerHTML='';
+  const d=el('div','turn'+((S.log||[]).length===0?' first':'')); if(action) d.append(actBubble(action));
+  const prog=el('div','progress'), steps=el('div','steps'), ptxt=el('span',null,'Enviando…'), ptime=el('span','t','0 s');
+  STEPS.forEach(()=>steps.append(el('i'))); prog.append(el('div','spin'),ptxt,steps,ptime);
+  const gm=el('div','gm caret'); d.append(prog,gm); log.append(d);
+  const scroll=()=>log.scrollTop=log.scrollHeight; scroll();
+  const t0=Date.now(), timer=setInterval(()=>ptime.textContent=Math.round((Date.now()-t0)/1000)+' s',500);
+  let ok=false, landed=Promise.resolve(), rolling=false, pending='', got='';
+  let gateOpen; Speech.begin(new Promise(r=>gateOpen=r)); // a voz só começa depois que os dados param
+  const stepTo=t=>{ const k=STEPS.indexOf(t); [...steps.children].forEach((x,i)=>{x.className=i<k?'done':i===k?'on':'';}); ptxt.textContent=t; };
+  try{
+    await stream(path,body,ev=>{
+      if(ev.type==='status') stepTo(ev.t);
+      else if(ev.type==='roll'){ const dr=diceRow(ev.roll,false); d.insertBefore(dr.box,prog); scroll(); rolling=true;
+        landed=rollPopup(ev.roll).then(()=>{ rolling=false; gm.textContent+=pending; pending=''; scroll(); gateOpen(); }); }
+      else if(ev.type==='token'){ got+=ev.t; Speech.feed(ev.t); if(!rolling) gateOpen(); if(rolling) pending+=ev.t; else { gm.textContent+=ev.t; scroll(); } }
+      else if(ev.type==='changes'){ d.append(chgBox(ev.changes)); ev.changes.slice(0,3).forEach(c=>toast(c)); }
+      else if(ev.type==='state'){ S=ev.state; ok=true; }
+      else if(ev.type==='error') throw new Error(ev.t);
+    });
+  }catch(e){
+    d.append(el('div','err','⚠ '+e.message+'\nO turno não foi salvo. Tente de novo.'));
+    if(action&&!$('#input').value) $('#input').value=action;
+  }
+  await landed; gateOpen(); Speech.flush(); clearInterval(timer); prog.remove(); gm.classList.remove('caret');
+  setBusy(false);
+  if(ok){ renderAll(false); scroll(); watchImgs(); if((S.character.points||0)>0&&(S.log.at(-1)?.changes||[]).some(c=>c.startsWith('⭐'))) setTimeout(openLevel,600); }
+  $('#input').focus();
+}
+async function sendAction(){
+  const a=$('#input').value.trim(); if(!a||busy||!S||!S.id) return; $('#input').value=''; autoGrow(); closeMenu();
+  await runStream('/api/turn',{id:S.id,action:a,model:model(),imgs:imgOn()},a);
+}
+$('#form').onsubmit=e=>{e.preventDefault();sendAction();};
+function autoGrow(){ const i=$('#input'); i.style.height='auto'; i.style.height=Math.min(200,i.scrollHeight+2)+'px'; }
+$('#input').addEventListener('input',autoGrow);
+$('#input').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAction();} };
+$('#bUndo').onclick=undo; $('#bRedo').onclick=redo; $('#bEdit').onclick=openEdit;
+async function undo(){ if(busy)return; try{ const j=await api('/api/undo',{id:S.id}); S=j.state; renderAll(true); toast('↶ Último turno desfeito'); return j.action; }catch(e){ toast('⚠ '+e.message,true); } }
+async function redo(){ const a=await undo(); if(a) await runStream('/api/turn',{id:S.id,action:a,model:model(),imgs:imgOn()},a); }
+
+/* ---------- ações rápidas ---------- */
+let openMenu=null;
+function closeMenu(){ if(openMenu){ openMenu.remove(); openMenu=null; } }
+document.addEventListener('click',e=>{ if(openMenu&&!openMenu.contains(e.target)&&!e.target.closest('.chip')) closeMenu(); });
+function menuFor(anchor,groups){
+  closeMenu(); const m=el('div','menu');
+  groups.forEach(([h,items])=>{ if(!items.length) return; m.append(el('div','h',h)); items.forEach(([label,fn])=>{ const b=el('button',null,label); b.type='button'; b.onclick=()=>{closeMenu();fn();}; m.append(b); }); });
+  if(!m.querySelector('button')) m.append(el('div','h','nada disponível'));
+  m.style.left=anchor.offsetLeft+'px'; $('#quick').append(m); openMenu=m;
+}
+function renderQuick(){
+  const q=$('#quick'); q.innerHTML=''; if(!S) return;
+  const chip=(t,fn)=>{ const b=el('button','chip',t); b.type='button'; b.disabled=busy; b.onclick=e=>{e.stopPropagation(); fn(b);}; q.append(b); };
+  chip('👀 Observar',()=>prefill('Observo com atenção os arredores, procurando detalhes e perigos.'));
+  chip('💬 Falar…',b=>menuFor(b,[['Aqui com você',(S.present||[]).map(n=>[n,()=>prefill(`Falo com ${n}: "`)])],['Outro',[['Falar com alguém…',()=>prefill('Falo com ')]]]]));
+  chip('🎒 Usar item…',b=>menuFor(b,[['Inventário',S.inventory.map(i=>[i,()=>prefill(`Uso ${i} para `)])]]));
+  if(S.character.power) chip('✨ Poder',()=>prefill('Uso meu poder para '));
+  chip('🚶 Ir…',b=>{ const sc=S.scene||{}; menuFor(b,[['Saídas',(sc.saidas||[]).map(s=>[`${s.rotulo||s.lado} (${s.lado})`,()=>prefill(`Sigo para o ${s.lado}, em direção a ${s.rotulo||'lá'}.`)])],
+    ['Aqui',(sc.marcos||[]).map(m=>[m,()=>prefill(`Vou até ${m.toLowerCase()} `)])],['Outro',[['Ir para…',()=>prefill('Vou para ')]]]]); });
+  chip('⚔ Atacar',b=>menuFor(b,[['Alvo',[...(S.present||[]).map(n=>[n,()=>prefill(`Ataco ${n} `)]),['Outro…',()=>prefill('Ataco ')]]]]));
+  chip('🎲 Teste…',b=>menuFor(b,[['Mente',[['Percepção','Percepção'],['Investigação','Investigação'],['Conhecimento','Conhecimento'],['Magia','Magia']].map(([l,w])=>[l,()=>prefill(`Faço um teste de ${w}: `)])],
+    ['Agilidade',[['Furtividade','Furtividade'],['Acrobacia','Acrobacia'],['Esquiva','Esquiva'],['Pontaria','Pontaria']].map(([l,w])=>[l,()=>prefill(`Faço um teste de ${w}: `)])],
+    ['Força',[['Atletismo','Atletismo'],['Resistência','Resistência']].map(([l,w])=>[l,()=>prefill(`Faço um teste de ${w}: `)])],
+    ['Carisma',[['Persuasão','Persuasão'],['Intimidação','Intimidação'],['Enganação','Enganação']].map(([l,w])=>[l,()=>prefill(`Faço um teste de ${w}: `)])]]));
+  chip('🛏 Descansar',()=>prefill('Procuro um lugar seguro e descanso um pouco.'));
+}
+
+/* ---------- voz → texto ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const V={stt:null,device:'unavailable',rec:null,state:'idle'};
+const vmsg=t=>$('#voiceMsg').textContent=t||'';
+async function initVoice(){
+  try{ V.stt=await api('/api/stt/status'); }catch{ V.stt=null; }
+  if(SR&&SR.available){ try{ V.device=await SR.available({langs:['pt-BR'],processLocally:true,quality:'dictation'}); }catch{ V.device='unavailable'; } }
+  const sel=$('#voice'), o=v=>sel.querySelector(`option[value="${v}"]`);
+  o('whisper').textContent='Whisper local (no PC)'+(V.stt&&V.stt.installed?'':' — não instalado'); o('whisper').disabled=!(V.stt&&V.stt.installed);
+  o('device').textContent='Navegador, no dispositivo'+(V.device==='unavailable'?' — indisponível':''); o('device').disabled=V.device==='unavailable';
+  o('cloud').disabled=!SR;
+  const saved=LS.get('voice',''); if(saved&&o(saved)&&!o(saved).disabled) sel.value=saved;
+  voiceInfo();
+}
+function voiceInfo(){
+  const m=voiceMode(), I={whisper:'🎙 Usando o Whisper local: o áudio não sai do seu PC.',device:'🎙 Usando o reconhecimento do próprio navegador, sem nuvem.',
+    cloud:'☁ Atenção: o áudio é enviado ao serviço de voz do navegador (Google/Microsoft).',
+    none:'Nenhuma voz local disponível ainda. Rode o instalar-voz.bat (Whisper local) e reinicie o jogo, ou escolha “Navegador, nuvem ☁”.'};
+  $('#voiceInfo').textContent=I[m];
+}
+$('#voice').onchange=()=>{ LS.set('voice',$('#voice').value); vmsg(''); voiceInfo(); };
+function voiceMode(){ const m=$('#voice').value; if(m!=='auto') return m; if(V.stt&&V.stt.installed) return 'whisper'; if(V.device!=='unavailable') return 'device'; return 'none'; }
+function micState(s){ V.state=s; const b=$('#mic'); b.classList.toggle('rec',s==='rec'); b.classList.toggle('wait',s==='wait'); b.textContent=s==='rec'?'⏹':s==='wait'?'⏳':'🎤'; }
+function insertText(base,t){ t=(t||'').trim(); if(!t) return base; return base+(base&&!/\s$/.test(base)?' ':'')+t; }
+async function toggleMic(){
+  if(busy||V.state==='wait') return;
+  if(V.state==='rec'){ V.rec&&V.rec.stop(); return; }
+  const m=voiceMode();
+  if(m==='none'){ vmsg('Nenhuma voz local disponível. Abra ⚙ Configurações para ver as opções.'); $('#setModal').classList.add('on'); return; }
+  try{ if(m==='whisper') await startWhisper(); else await startSR(m==='device'); }
+  catch(e){ micState('idle'); vmsg('⚠ Voz: '+(e.message||e)); }
+}
+$('#mic').onclick=toggleMic;
+document.addEventListener('keydown',e=>{ if(e.ctrlKey&&e.code==='Space'&&$('#game').classList.contains('on')){ e.preventDefault(); toggleMic(); } });
+async function startSR(local){
+  if(!SR) throw new Error('este navegador não tem reconhecimento de voz. Use Chrome ou Edge.');
+  if(local&&V.device!=='available'){
+    micState('wait'); vmsg('Baixando o pacote de voz pt-BR do navegador (só na primeira vez)…');
+    const ok=await SR.install({langs:['pt-BR'],processLocally:true,quality:'dictation'}); V.device=ok?'available':'unavailable';
+    if(!ok) throw new Error('o navegador não conseguiu instalar o pacote pt-BR local.');
+  }
+  const rec=new SR(); rec.lang='pt-BR'; rec.continuous=true; rec.interimResults=true; if(local) rec.processLocally=true;
+  const inp=$('#input'), base=inp.value; let finals='';
+  rec.onresult=e=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) finals+=t+' '; else interim+=t; } inp.value=insertText(base,finals+interim); autoGrow(); };
+  rec.onerror=e=>{ const M={'not-allowed':'o navegador bloqueou o microfone.','service-not-allowed':local?'o pacote de voz local não está pronto.':'serviço de voz bloqueado.','network':'sem conexão com o serviço de voz na nuvem.','no-speech':'não ouvi nada.','audio-capture':'nenhum microfone encontrado.'}; vmsg('⚠ Voz: '+(M[e.error]||e.error)); };
+  rec.onend=()=>{ micState('idle'); V.rec=null; inp.focus(); };
+  V.rec=rec; rec.start(); micState('rec');
+  vmsg(local?'🎙 Ouvindo (no próprio navegador, sem nuvem)… clique ⏹ para parar.':'🎙 Ouvindo (☁ o áudio vai para a nuvem)… clique ⏹ para parar.');
+}
+async function startWhisper(){
+  fetch('/api/stt/warm',{method:'POST',body:'{}'}).catch(()=>{});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+  const ctx=new AudioContext(), src=ctx.createMediaStreamSource(stream), proc=ctx.createScriptProcessor(4096,1,1), chunks=[];
+  proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(proc); proc.connect(ctx.destination);
+  let stopped=false; const timer=setTimeout(()=>V.rec&&V.rec.stop(),60000);
+  V.rec={stop:async()=>{
+    if(stopped) return; stopped=true; clearTimeout(timer);
+    proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t=>t.stop());
+    const rate=ctx.sampleRate; await ctx.close(); V.rec=null;
+    const pcm=downsample(chunks,rate,16000);
+    if(pcm.length<16000*0.4){ micState('idle'); vmsg('Gravação curta demais.'); return; }
+    micState('wait'); vmsg('Transcrevendo com o Whisper local…');
+    try{ const r=await fetch('/api/stt'+(S&&S.id?'?id='+encodeURIComponent(S.id):''),{method:'POST',headers:{'Content-Type':'audio/wav'},body:wavBlob(pcm,16000)});
+      const j=await r.json(); if(j.error) throw new Error(j.error); $('#input').value=insertText($('#input').value,j.text); autoGrow(); vmsg(j.text?'':'Não entendi nada no áudio.');
+    }catch(e){ vmsg('⚠ Whisper: '+e.message); }
+    micState('idle'); $('#input').focus();
+  }};
+  micState('rec'); vmsg('🎙 Gravando (Whisper local, nada sai do PC)… clique ⏹ para parar.');
+}
+function downsample(chunks,from,to){
+  const n=chunks.reduce((a,c)=>a+c.length,0), all=new Float32Array(n); let o=0; chunks.forEach(c=>{all.set(c,o);o+=c.length;});
+  if(from===to) return all; const ratio=from/to, out=new Float32Array(Math.floor(n/ratio));
+  for(let i=0;i<out.length;i++){ const a=Math.floor(i*ratio), b=Math.min(n,Math.floor((i+1)*ratio)); let s=0; for(let j=a;j<b;j++) s+=all[j]; out[i]=s/Math.max(1,b-a); }
+  return out;
+}
+function wavBlob(pcm,rate){
+  const buf=new ArrayBuffer(44+pcm.length*2), v=new DataView(buf), w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF'); v.setUint32(4,36+pcm.length*2,true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++){ const s=Math.max(-1,Math.min(1,pcm[i])); v.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true); }
+  return new Blob([buf],{type:'audio/wav'});
+}
+
+/* ---------- vozes da história (Fish Audio na nuvem, ou vozes do Windows, offline) ---------- */
+const VCFG={cfg:null};
+const speechMode=()=>LS.get('speech','off'); // off | local | fish
+const localVoices=()=>(window.speechSynthesis?speechSynthesis.getVoices():[]).filter(v=>/^pt/i.test(v.lang));
+const FEM_RE=/maria|francisca|thalita|leticia|let[ií]cia|raquel|fernanda|vit[oó]ria|camila|helo|female|feminin|joana|ines|in[eê]s|fem/i;
+function pickLocal(kind){
+  const vs=localVoices(), saved=LS.get('lv-'+kind,''); const byName=vs.find(v=>v.name===saved); if(byName) return byName;
+  const loc=vs.filter(v=>v.localService), pool=loc.length?loc:vs;
+  if(kind==='feminino') return pool.find(v=>FEM_RE.test(v.name))||pool[0];
+  if(kind==='masculino') return pool.find(v=>!FEM_RE.test(v.name))||pool[0];
+  return pool.find(v=>/BR/i.test(v.lang))||pool[0];
+}
+// voz fixa do Windows por personagem: a escolhida à mão, senão uma das vozes do gênero (sempre a mesma, pelo índice salvo)
+function pickLocalFor(info){
+  const vs=localVoices(); if(info.local){ const v=vs.find(x=>x.name===info.local); if(v) return v; }
+  const kind=info.genero||'masculino', saved=LS.get('lv-'+kind,'');
+  const same=vs.filter(v=>kind==='feminino'?FEM_RE.test(v.name):!FEM_RE.test(v.name));
+  if(same.length<2||info.idx==null) return pickLocal(kind);
+  return same[info.idx%same.length];
+}
+function knownNames(){ const n=Object.keys((S&&S.npcs)||{}); return n.sort((a,b)=>b.length-a.length); }
+const SPK_RE=/^\s*[—–-]?\s*\**([A-ZÀ-Ý][\wÀ-ú'-]*(?:,?\s+(?:d[aeo]s?|[aeo]|[A-ZÀ-Ý][\wÀ-ú'-]*)){0,4})\**\s*:\s*(.+)$/;
+const QUOTE_RE=/[“"«]([^”"»]{2,})[”"»]/g;
+function splitParts(chunk, ctx){
+  const parts=[]; const t=chunk.trim(); if(!t) return parts;
+  const m=t.match(SPK_RE);
+  if(m&&m[1].split(/\s+/).length<=5){ const say=m[2].replace(/^[“"«]|[”"»]$/g,'').replace(/[”"»]\s*$/,'').trim();
+    const inner=m[2].match(/^[“"«]([^”"»]+)[”"»]\s*(.*)$/);
+    if(inner){ parts.push({speaker:m[1].trim(),text:inner[1]}); if(inner[2].trim()) parts.push({speaker:'narrador',text:inner[2]}); }
+    else parts.push({speaker:m[1].trim(),text:say});
+    ctx.last=m[1].trim(); return parts; }
+  let i=0; QUOTE_RE.lastIndex=0; let q;
+  while((q=QUOTE_RE.exec(t))){
+    const before=t.slice(i,q.index); if(before.trim()) parts.push({speaker:'narrador',text:before});
+    const around=(t.slice(Math.max(0,q.index-160),q.index)+' '+t.slice(QUOTE_RE.lastIndex,QUOTE_RE.lastIndex+80)).toLowerCase();
+    const who=knownNames().find(n=>n.split(/[ ,]+/).some(w=>w.length>2&&around.includes(w.toLowerCase())))||ctx.last||'Desconhecido';
+    parts.push({speaker:who,text:q[1]}); ctx.last=who; i=QUOTE_RE.lastIndex;
+  }
+  const rest=t.slice(i); if(rest.trim()) parts.push({speaker:'narrador',text:rest});
+  return parts.filter(p=>/[\wÀ-ú]/.test(p.text));
+}
+const Speech={
+  q:[], playing:false, gen:0, buf:'', ctx:{last:null}, gate:Promise.resolve(), audio:null, inflight:0, failed:false,
+  on(){ return speechMode()!=='off' && LS.get('muted','0')!=='1'; },
+  stop(){ this.gen++; this.q=[]; this.buf=''; this.playing=false; this.ctx={last:null}; this.failed=false;
+    if(this.audio){ this.audio.pause(); this.audio=null; } if(window.speechSynthesis) speechSynthesis.cancel(); },
+  begin(gate){ this.stop(); this.gate=gate||Promise.resolve(); },
+  feed(tok){ if(!this.on()) return; this.buf+=tok;
+    for(;;){ const nl=this.buf.indexOf('\n');
+      if(nl>=0){ this.push(this.buf.slice(0,nl)); this.buf=this.buf.slice(nl+1); continue; }
+      // narração longa: lê por frases, sem cortar no meio de uma fala entre aspas
+      if(this.buf.length>170 && !SPK_RE.test(this.buf)){ const open=(this.buf.match(/[“"«]/g)||[]).length-(this.buf.match(/[”»]/g)||[]).length;
+        const straight=(this.buf.match(/"/g)||[]).length%2; const cut=this.buf.search(/[.!?…]\s(?=[^.!?…]*$)/);
+        if(open<=0&&!straight&&cut>60){ this.push(this.buf.slice(0,cut+1)); this.buf=this.buf.slice(cut+2); continue; } }
+      break; } },
+  flush(){ if(this.buf.trim()) this.push(this.buf); this.buf=''; },
+  push(chunk){ splitParts(chunk,this.ctx).forEach(p=>this.enqueue(p)); },
+  playText(text){ this.begin(); text.split('\n').forEach(l=>this.push(l)); },
+  enqueue(p){ const g=this.gen, item={...p,ready:null};
+    item.ready=this.prepare(item,g); this.q.push(item); this.pump(g); },
+  async prepare(item,g){
+    let info={speaker:item.speaker,genero:'narrador',pitch:1};
+    if(item.speaker!=='narrador'&&S&&S.id){ try{ info=await api('/api/voice/resolve',{id:S.id,speaker:item.speaker}); }catch{} }
+    item.info=info;
+    if(speechMode()==='fish'&&!this.failed){
+      while(this.inflight>=3) await new Promise(r=>setTimeout(r,120)); if(g!==this.gen) return;
+      this.inflight++;
+      try{ const vid=item.speaker==='narrador'?((VCFG.cfg&&VCFG.cfg.narrator)||{}).id:(info.voice||{}).id;
+        const r=await fetch('/api/tts',{method:'POST',body:JSON.stringify({text:item.text,voice_id:vid||''})});
+        if(!r.ok){ const j=await r.json().catch(()=>({})); throw new Error(j.error||('erro '+r.status)); }
+        item.url=URL.createObjectURL(await r.blob());
+      }catch(e){ if(!this.failed){ this.failed=true; toast('🔇 Fish Audio: '+e.message+' — usando as vozes do Windows neste turno.',true); } }
+      finally{ this.inflight--; }
+    }
+  },
+  async pump(g){
+    if(this.playing) return; this.playing=true; await this.gate;
+    while(g===this.gen&&this.q.length){
+      const it=this.q.shift(); await it.ready; if(g!==this.gen) break;
+      if(it.url) await new Promise(res=>{ const a=new Audio(it.url); this.audio=a; a.onended=a.onerror=()=>{URL.revokeObjectURL(it.url);res();}; a.play().catch(res); });
+      else await this.local(it);
+    }
+    if(g===this.gen) this.playing=false;
+  },
+  local(it){ return new Promise(res=>{ if(!window.speechSynthesis) return res();
+    const info=it.info||{}, v=it.speaker==='narrador'?pickLocal('narrador'):pickLocalFor(info); if(!v) return res();
+    const u=new SpeechSynthesisUtterance(it.text); u.voice=v; u.lang=v.lang; u.rate=it.speaker==='narrador'?1.03:(info.rate||1.03); u.pitch=it.speaker==='narrador'?1:(info.pitch||1);
+    u.onend=u.onerror=()=>res(); speechSynthesis.speak(u); }); },
+};
+function renderSpeakBtn(){ const b=$('#speakBtn'); const m=speechMode(); b.style.display=m==='off'?'none':''; b.textContent=LS.get('muted','0')==='1'?'🔇':'🔊';
+  b.title=LS.get('muted','0')==='1'?'Vozes mudas (clique para ligar)':'Vozes ligadas (clique para silenciar)'; }
+$('#speakBtn').onclick=()=>{ LS.set('muted',LS.get('muted','0')==='1'?'0':'1'); if(LS.get('muted')==='1') Speech.stop(); renderSpeakBtn(); };
+$('#speech').onchange=()=>{ LS.set('speech',$('#speech').value); Speech.stop(); renderSpeakBtn(); if($('#speech').value==='fish'&&!(VCFG.cfg&&VCFG.cfg.has_key)) openVoices();  };
+
+/* tela de vozes */
+async function loadVoiceCfg(){ try{ VCFG.cfg=(await api('/api/voice/config')).config; }catch{ VCFG.cfg=null; } }
+function vRow(v,btns){ const r=el('div','vrow'); const t=el('div','vt'); t.append(el('b',null,v.title||v.id), el('small',null,[v.genero, ...(v.tags||[]).slice(0,3)].filter(Boolean).join(' · ')));
+  r.append(t); if(v.sample){ const pb=el('button','btn sm','▶'); pb.title='Ouvir amostra'; pb.onclick=()=>{ Speech.stop(); const a=new Audio(v.sample); Speech.audio=a; a.play(); }; r.append(pb); }
+  btns.forEach(([l,f,tt])=>{ const b=el('button','btn sm',l); if(tt) b.title=tt; b.onclick=f; r.append(b); }); return r; }
+async function saveCfg(patch){ VCFG.cfg=(await api('/api/voice/config',patch)).config; renderVoices(); }
+async function openVoices(){ await loadVoiceCfg(); renderVoices(); $('#voiceModal').classList.add('on'); }
+$('#voicesBtn').onclick=openVoices;
+function renderVoices(){
+  const c=VCFG.cfg||{pool:{feminino:[],masculino:[]}}, box=$('#vbody'); box.innerHTML='';
+  const m=speechMode();
+  box.append(el('p','hint', m==='fish'?'☁ Modo Fish Audio: o texto de cada fala é enviado para a Fish Audio (plano gratuito; eles podem usar os pedidos para melhorar o modelo).'
+    : m==='local'?'🖥 Modo local: usa as vozes instaladas no Windows. Nada sai do PC. Cada personagem ganha a voz do seu gênero com um tom próprio.':'As vozes estão desligadas. Escolha o modo em ⚙ Configurações → Vozes da história.'));
+  // Fish
+  const fs=el('div','vsec'); fs.append(el('h4',null,'Fish Audio'));
+  const kr=el('div','vrow'), ki=el('input'); ki.type='password'; ki.placeholder=c.has_key?('chave salva '+(c.key_hint||'')+' — cole outra para trocar'):'Cole aqui a sua API key da Fish Audio';
+  const kb=el('button','btn sm pri','Salvar chave'); kb.onclick=async()=>{ if(!ki.value.trim()) return; try{ await saveCfg({fish_key:ki.value.trim()}); toast('🔑 Chave salva no config.json desta pasta'); }catch(e){ toast('⚠ '+e.message,true);} };
+  kr.append(ki,kb); fs.append(kr);
+  fs.append(el('div','hint','Crie a chave em fish.audio → Developers → API keys. Modelo gratuito em uso: '+(c.fish_model||'s3-pro-free')+'.'));
+  if(c.has_key){
+    const ab=el('button','btn sm','✨ Escolher vozes em português automaticamente'); ab.onclick=async()=>{ ab.disabled=true; try{ VCFG.cfg=(await api('/api/voice/autopool',{})).config; renderVoices(); toast('🎭 Vozes escolhidas'); }catch(e){ toast('⚠ '+e.message,true); ab.disabled=false; } };
+    fs.append(ab);
+    fs.append(el('h5',null,'🎙 Narrador'));
+    fs.append(c.narrator?vRow(c.narrator,[]):el('div','hint','nenhum ainda — busque abaixo e clique em “Narrador”.'));
+    ['feminino','masculino'].forEach(g=>{ fs.append(el('h5',null,g==='feminino'?'👩 Vozes femininas (sorteadas para personagens)':'👨 Vozes masculinas (sorteadas para personagens)'));
+      const L=c.pool[g]||[]; if(!L.length) fs.append(el('div','hint','vazio'));
+      L.forEach((v,i)=>fs.append(vRow(v,[['✕',()=>{ const p={...c.pool}; p[g]=L.filter((_,j)=>j!==i); saveCfg({pool:p}); },'Tirar da lista']]))); });
+    fs.append(el('h5',null,'🔎 Buscar vozes'));
+    const sr=el('div','vrow'), si=el('input'), sb=el('button','btn sm','Buscar'); si.placeholder='nome ou estilo (vazio = mais populares em português)';
+    const res=el('div'); const doSearch=async()=>{ res.innerHTML=''; res.append(el('div','hint','buscando…'));
+      try{ const j=await api('/api/voice/search?q='+encodeURIComponent(si.value)+'&lang=pt'); res.innerHTML=''; if(!j.items.length) res.append(el('div','hint','nada encontrado'));
+        const chars=(S&&S.id)?Object.values((await api('/api/voices?id='+encodeURIComponent(S.id)).catch(()=>({}))).voices||{}):[];
+        j.items.forEach(v=>{ const row=vRow(v,[['Narrador',()=>saveCfg({narrator:{id:v.id,title:v.title}})],['+ Fem',()=>{ const p={...c.pool}; p.feminino=[...(p.feminino||[]),{id:v.id,title:v.title}]; saveCfg({pool:p}); }],['+ Masc',()=>{ const p={...c.pool}; p.masculino=[...(p.masculino||[]),{id:v.id,title:v.title}]; saveCfg({pool:p}); }]]);
+          if(chars.length){ const ps=el('select'); ps.title='Dar esta voz a um personagem desta campanha'; ps.append(new Option('→ personagem…',''));
+            chars.forEach(ch=>ps.append(new Option(ch.nome,ch.nome)));
+            ps.onchange=async()=>{ if(!ps.value) return; const who=ps.value; try{ await api('/api/voices',{id:S.id,speaker:who,voice:{id:v.id,title:v.title}}); toast('🎭 '+who+' agora fala com '+(v.title||'esta voz')); renderVoices(); }catch(e){ toast('⚠ '+e.message,true); } };
+            row.append(ps); }
+          res.append(row); });
+      }catch(e){ res.innerHTML=''; res.append(el('div','err','⚠ '+e.message)); } };
+    sb.onclick=doSearch; si.onkeydown=e=>{ if(e.key==='Enter') doSearch(); }; sr.append(si,sb); fs.append(sr,res);
+  }
+  box.append(fs);
+  // Windows
+  const ls=el('div','vsec'); ls.append(el('h4',null,'Vozes do Windows (offline)'));
+  const vs=localVoices(); if(!vs.length) ls.append(el('div','hint','Nenhuma voz em português instalada. No Windows: Configurações → Hora e idioma → Fala → Adicionar vozes → Português (Brasil).'));
+  else [['narrador','Narrador'],['feminino','Personagens femininos'],['masculino','Personagens masculinos']].forEach(([k,l])=>{
+    const r=el('div','vrow'), s=el('select'); vs.forEach(v=>s.append(new Option(v.name+(v.localService?'':' ☁'),v.name))); const cur=pickLocal(k); if(cur) s.value=cur.name;
+    s.onchange=()=>LS.set('lv-'+k,s.value); const t=el('button','btn sm','▶'); t.onclick=()=>{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance('Olá, viajante. Que os ventos guiem seus passos.'); u.voice=vs.find(v=>v.name===s.value); speechSynthesis.speak(u); };
+    r.append(el('span','vl',l),s,t); ls.append(r); });
+  box.append(ls);
+  // campanha atual: cada personagem com a sua voz fixa (nas três rotas)
+  if(S&&S.id){ const cs=el('div','vsec'); cs.append(el('h4',null,'Vozes desta campanha')); box.append(cs);
+    cs.append(el('div','hint','Cada personagem ganha uma voz na primeira fala e ela fica guardada em saves/vozes/. Aqui você escolhe a voz de cada um'+(m==='fish'?' na lista da Fish Audio (para ter mais opções, busque vozes acima e use + Fem / + Masc).':'.')));
+    api('/api/voices?id='+encodeURIComponent(S.id)).then(j=>{ const ent=Object.values(j.voices||{}); if(!ent.length) cs.append(el('div','hint','Ninguém falou ainda.'));
+      ent.forEach(r=>{ const w=el('div','cvrow'), top=el('div','vrow'), save=patch=>api('/api/voices',{id:S.id,speaker:r.nome,...patch}).then(()=>toast('🎭 Voz de '+r.nome+' salva'));
+        top.append(el('b',null,r.nome));
+        const gs=el('select'); [['masculino','masc.'],['feminino','fem.']].forEach(([v,l])=>gs.append(new Option(l,v))); gs.value=r.genero||'masculino'; gs.title='Gênero (escolhe o grupo de vozes)'; gs.onchange=()=>save({genero:gs.value}); top.append(gs);
+        // Fish: lista com todas as vozes guardadas; a escolhida fica fixa para este personagem
+        if(c.has_key&&m==='fish'){ const all=[], seen=new Set(), add=(v,tag)=>{ if(v&&v.id&&!seen.has(v.id)){ seen.add(v.id); all.push([v,tag]); } };
+          add(r.voice,'atual'); ['feminino','masculino'].forEach(g=>(c.pool[g]||[]).forEach(v=>add(v,g==='feminino'?'fem.':'masc.'))); add(c.narrator,'narrador');
+          const fsel=el('select'); fsel.title='Voz da Fish Audio deste personagem'; if(!r.voice) fsel.append(new Option('☁ (sorteia na próxima fala)',''));
+          all.forEach(([v,tag])=>fsel.append(new Option('☁ '+(v.title||v.id).trim()+' · '+tag,v.id))); fsel.value=r.voice?r.voice.id:'';
+          fsel.onchange=async()=>{ const hit=all.find(([v])=>v.id===fsel.value); if(!hit) return; r.voice={id:hit[0].id,title:hit[0].title}; await save({voice:r.voice}); };
+          const ft=el('button','btn sm','▶'); ft.title='Ouvir esta voz (Fish Audio)';
+          ft.onclick=async()=>{ if(!fsel.value) return; Speech.stop(); ft.disabled=true;
+            try{ const rr=await fetch('/api/tts',{method:'POST',body:JSON.stringify({text:'Saudações, viajante. Eu sou '+r.nome.split(',')[0]+'.',voice_id:fsel.value})});
+              if(!rr.ok) throw new Error('erro '+rr.status); const u=URL.createObjectURL(await rr.blob()), au=new Audio(u); au.onended=()=>URL.revokeObjectURL(u); await au.play(); }
+            catch(e){ toast('⚠ Fish Audio: '+e.message,true); } finally{ ft.disabled=false; } };
+          top.append(fsel,ft);
+          const pool=(c.pool||{})[r.genero]||[], fb=el('button','btn sm','🎲'); fb.title='Sortear outra voz '+(r.genero==='feminino'?'feminina':'masculina')+' da lista';
+          fb.onclick=async()=>{ if(!pool.length){ toast('Adicione vozes '+r.genero+'s na lista da Fish Audio.',true); return; } const opts=pool.filter(v=>!r.voice||v.id!==r.voice.id); const v=(opts.length?opts:pool)[Math.random()*(opts.length||pool.length)|0]; await save({voice:v}); renderVoices(); };
+          top.append(fb); }
+        // Windows
+        const vs=localVoices(); if(vs.length&&(m!=='fish'||!c.has_key)){ const ws=el('select'); ws.append(new Option('🖥 automática','')); vs.forEach(v=>ws.append(new Option('🖥 '+v.name.replace(/Microsoft |Online \(Natural\) - /g,''),v.name))); ws.value=r.local||''; ws.title='Voz do Windows deste personagem';
+          ws.onchange=()=>{ r.local=ws.value; save({local:ws.value}); }; top.append(ws);
+          const tb=el('button','btn sm','▶'); tb.title='Ouvir (Windows)'; tb.onclick=()=>{ Speech.stop(); Speech.local({speaker:r.nome,text:'Saudações, viajante. Eu sou '+r.nome.split(',')[0]+'.',info:r}); }; top.append(tb); }
+        w.append(top);
+        cs.append(w); }); }).catch(()=>{});
+  }
+}
+
+/* ---------- imagens (Pollinations, grátis): retratos de personagens novos e cenas importantes ---------- */
+const IMGS={cid:null,map:{}};
+async function loadImgs(force){ if(!S||!S.id) return; if(!force&&IMGS.cid===S.id) return; IMGS.cid=S.id; IMGS.map={};
+  try{ IMGS.map=(await api('/api/images?id='+encodeURIComponent(S.id))).images||{}; }catch{}
+  if(!busy&&Object.keys(IMGS.map).length){ const log=$('#log'), end=log.scrollHeight-log.scrollTop-log.clientHeight<80, top=log.scrollTop; renderAll(false); log.scrollTop=end?log.scrollHeight:top; } }
+const imgOn=()=>LS.get('imgs','1')==='1';
+const keyN=s=>normJs(s).replace(/[^\x00-\x7f]/g,'');
+function imgFor(kind,name){ return IMGS.map[kind+':'+keyN(name)]; }
+function zoomImg(src){ $('#mapBig').innerHTML=''; const i=el('img'); i.src=src; $('#mapBig').append(i); $('#mapModal').classList.add('on'); }
+// imagens presas ao turno em que surgiram (só aparecem se o turno ainda é o mesmo, mesmo depois de Desfazer)
+function turnImgs(i,t){ return Object.values(IMGS.map).filter(v=>v.turn===i&&(!v.ref||String(t.gm||'').startsWith(v.ref))); }
+function imgNodes(i,t){ const out=[]; if(!imgOn()) return out;
+  turnImgs(i,t).sort((a,b)=>(a.kind==='retrato')-(b.kind==='retrato')).forEach(v=>{
+    if(v.kind==='retrato'){ const c=el('div','newnpc'), im=el('img','portrait'); im.src=v.url; im.onclick=()=>zoomImg(v.url);
+      const isMe=S.character&&keyN(v.nome)===keyN(S.character.name); c.append(im,el('span',null,(isMe?'🧙 Você: ':'✨ Novo personagem: ')+v.nome)); out.push(c); }
+    else { const a=el('div','art'), im=el('img'); im.src=v.url; im.loading='lazy'; a.append(im,el('span','cap',v.kind==='epico'?'⚔ '+(v.desc||'momento épico'):'📍 '+v.nome)); a.onclick=()=>zoomImg(v.url); out.push(a); } });
+  return out; }
+// depois do turno, as imagens chegam aos poucos (fila grátis: 1 a cada 45 s)
+let imgPoll=null;
+function watchImgs(){ if(!imgOn()||!S||!S.id) return; clearTimeout(imgPoll); let tries=0;
+  const tick=async()=>{ tries++; if(!S||!S.id) return; let j; try{ j=await api('/api/images?id='+encodeURIComponent(S.id)); }catch{ return; }
+    const before=Object.keys(IMGS.map).length; IMGS.cid=S.id; IMGS.map=j.images||{};
+    if(Object.keys(IMGS.map).length!==before&&!busy){ const log=$('#log'), end=log.scrollHeight-log.scrollTop-log.clientHeight<80, top=log.scrollTop;
+      renderAll(false); log.scrollTop=end?log.scrollHeight:top; }
+    if(j.pending>0&&tries<40) imgPoll=setTimeout(tick,6000); };
+  imgPoll=setTimeout(tick,4000); }
+
+/* ---------- editor de estado ---------- */
+const EDIT_KEYS=['secret','character','inventory','gold','location','quests','faccoes','journal','npcs','inimigos','facts','summary','places','bible','over'];
+function openEdit(){ const o={}; EDIT_KEYS.forEach(k=>o[k]=S[k]); $('#edit').value=JSON.stringify(o,null,1); $('#editErr').textContent=''; $('#editModal').classList.add('on'); }
+$('#saveEdit').onclick=async()=>{
+  try{ const st=JSON.parse($('#edit').value); S=(await api('/api/state',{id:S.id,state:st})).state; renderAll(false); $('#editModal').classList.remove('on'); toast('✎ Estado salvo'); }
+  catch(e){ $('#editErr').textContent='⚠ '+e.message; }
+};
+
+loadModels().then(home); initVoice(); loadVoiceCfg(); $('#speech').value=speechMode(); renderSpeakBtn();
+</script>
+</body>
+</html>
